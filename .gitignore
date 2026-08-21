@@ -1,0 +1,21 @@
+# Python cache files
+__pycache__/
+*.pyc
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Generated pipeline outputs
+outputs/standardized/*
+outputs/validation/*
+outputs/analysis/*
+outputs/charts/*
+outputs/logs/*
+
+# Keep output folders available if .gitkeep files are added
+!outputs/standardized/.gitkeep
+!outputs/validation/.gitkeep
+!outputs/analysis/.gitkeep
+!outputs/charts/.gitkeep
+!outputs/logs/.gitkeep
