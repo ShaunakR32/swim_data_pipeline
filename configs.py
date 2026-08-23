@@ -47,7 +47,7 @@ MIN_AGE = 5
 MAX_AGE = 25
 
 MIN_TIME_SECONDS = 0
-MAX_TIME_SECONDS = 500
+MAX_TIME_SECONDS = 2000
 
 
 # =========================

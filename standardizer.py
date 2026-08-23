@@ -1,6 +1,8 @@
 import re
 from pathlib import Path
 
+from datetime import time, timedelta
+
 import pandas as pd
 
 from configs import (
@@ -9,6 +11,7 @@ from configs import (
     STANDARDIZED_FILE_NAME,
     AUDIT_FILE_NAME,
     STANDARDIZATION_WARNING_FILE_NAME,
+    DUPLICATE_COLUMNS,
 )
 
 COLUMN_ALIASES = {
@@ -134,36 +137,44 @@ def clean_text(value):
 
     return value
 
-
 def normalize_event(value):
-    """
-    Convert common event-name variations into the project's
-    standard event naming format.
-    """
+    """Convert equivalent event names into one canonical format."""
     value = clean_text(value)
 
     if pd.isna(value):
         return pd.NA
 
-    value = str(value).strip()
+    value = str(value).strip().lower()
     value = value.replace("_", " ")
+    value = re.sub(r"\s+", " ", value)
 
-    parts = value.split()
+    parts = value.split(" ", 1)
 
-    if not parts:
-        return pd.NA
+    if len(parts) != 2:
+        return value
 
-    normalized = " ".join(parts)
+    distance, stroke = parts
 
-    replacements = {
-        "25 Butterfly": "25 Fly",
-        "50 Butterfly": "50 Fly",
-        "100 Butterfly": "100 Fly",
-        "200 Butterfly": "200 Fly",
+    stroke_aliases = {
+        "free": "Free",
+        "freestyle": "Free",
+        "back": "Back",
+        "backstroke": "Back",
+        "breast": "Breast",
+        "breaststroke": "Breast",
+        "fly": "Fly",
+        "butterfly": "Fly",
+        "im": "IM",
+        "medley": "IM",
+        "individual medley": "IM",
     }
 
-    return replacements.get(normalized, normalized)
+    canonical_stroke = stroke_aliases.get(stroke)
 
+    if canonical_stroke is None:
+        return f"{distance} {stroke.title()}"
+
+    return f"{distance} {canonical_stroke}"
 
 def build_column_mapping(df):
     """Map alternate coach column names to required standard columns."""
@@ -186,36 +197,67 @@ def build_column_mapping(df):
 
     return mapping, missing
 
-
 def convert_time_to_seconds(value):
-    """Convert a swim time into seconds without applying validation limits."""
+    """
+    Convert a swim time into seconds without applying validation limits.
+
+    Supports:
+    - Numeric seconds
+    - Strings such as "62.45"
+    - Strings such as "1:02.45"
+    - datetime.time objects
+    - datetime.timedelta objects
+    - pandas Timedelta objects
+    """
     if pd.isna(value):
         return None
 
     try:
+        # Excel/Python time object
+        if isinstance(value, time):
+            return (
+                value.hour * 3600
+                + value.minute * 60
+                + value.second
+                + value.microsecond / 1_000_000
+            )
+
+        # Python or pandas timedelta object
+        if isinstance(value, (timedelta, pd.Timedelta)):
+            total_seconds = value.total_seconds()
+
+            if total_seconds < 0:
+                return None
+
+            return float(total_seconds)
+
+        # Already stored as seconds
         if isinstance(value, (int, float)):
             return float(value)
 
+        # String input
         value = str(value).strip()
 
         if value == "" or value.lower() == "nan":
             return None
 
+        # Minutes:seconds format
         if ":" in value:
             minutes, sec = value.split(":", 1)
+
             minutes = int(minutes)
             sec = float(sec)
 
-            if sec >= 60 or sec < 0 or minutes < 0:
+            if minutes < 0 or sec < 0 or sec >= 60:
                 return None
 
             return minutes * 60 + sec
 
+        # Plain numeric string
         return float(value)
 
     except (ValueError, TypeError):
         return None
-
 
 def convert_age(value):
     """Convert age to an integer without applying validation limits."""
@@ -413,9 +455,9 @@ def find_duplicate_records(df):
     valid_df = df[valid_keys_mask]
 
     duplicate_mask = valid_df.duplicated(
-        subset=["swimmer_name", "event", "meet_date", "time_seconds"],
-        keep=False,
-    )
+    subset=DUPLICATE_COLUMNS,
+    keep="first",
+)
 
     return valid_df.loc[duplicate_mask].copy()
 

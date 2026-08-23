@@ -178,7 +178,7 @@ def find_duplicate_indices(df):
 
     duplicate_mask = usable_df.duplicated(
         subset=DUPLICATE_COLUMNS,
-        keep=False,
+        keep="first",
     )
 
     return set(usable_df.loc[duplicate_mask].index)
