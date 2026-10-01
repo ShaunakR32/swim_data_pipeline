@@ -1,0 +1,740 @@
+# Phase 5 Design — Swim Data Pipeline Web Application
+
+## 1. Objective
+
+Convert the completed Phase 4 Python pipeline into a browser-based application a swim coach can use without running Python commands manually.
+
+**Target flow:**
+
+Coach → web app → upload CSV/XLSX → run pipeline → review validation → analyze valid records → view dashboards/charts → download reports.
+
+The tested Phase 4 modules remain the source of backend logic.
+
+## 2. Core Architecture
+
+### Initial architecture
+
+Coach → Streamlit (`app.py`) → temporary upload directory → `standardizer.py` → standardized audit file → `validator.py` → valid/invalid records + report → `analyzer.py` receives valid records only → reports/charts → Streamlit displays results/downloads.
+
+### Responsibilities
+
+**`app.py`**
+- UI and user interaction
+- browser uploads
+- temporary file handling
+- calling backend modules
+- reading result dictionaries
+- controlling workflow
+- displaying messages/tables/metrics/charts
+- downloads
+- necessary UI/session state
+
+`app.py` should **not** contain event normalization, conversion rules, duplicate rules, validation rules, analysis calculations, or ranking logic.
+
+**`standardizer.py`** keeps Phase 4 standardization logic.
+
+**`validator.py`** keeps Phase 4 validation logic.
+
+**`analyzer.py`** keeps Phase 4 analysis logic.
+
+## 3. File Upload Design
+
+Final supported uploads should match backend support: `.csv` and `.xlsx`.
+
+Streamlit returns in-memory `UploadedFile` objects. The Standardizer expects files in a directory. The integration layer will:
+
+1. receive browser upload(s);
+2. create a temporary directory;
+3. write each upload into it;
+4. preserve original filename/extension;
+5. call existing `standardize_files()` with that directory;
+6. clean temporary inputs after processing.
+
+This prevents uploads from separate runs from being mixed.
+
+## 4. Pipeline Control
+
+Preserve Phase 4 fail-fast behavior.
+
+**Standardizer failure:** display error and stop before Validator.
+
+**Validator failure:** display error and stop before Analyzer.
+
+**Validator succeeds with zero valid rows:** display validation results/invalid records and stop before Analyzer.
+
+**Mixed valid/invalid rows:** show warning and invalid records; Analyzer receives only valid records.
+
+**Analyzer failure:** show analysis error while retaining successful Standardizer/Validator outputs.
+
+## 5. Result Dictionary Integration
+
+Backend modules continue returning:
+
+```python
+{
+    "success": True,
+    "message": "...",
+    "files": {...},
+    "stats": {...},
+}
+```
+
+`app.py` uses:
+- `success` to control flow;
+- `message` for UI messages;
+- `stats` for metrics;
+- `files` to load/display/download outputs.
+
+Possible metrics include files processed, rows processed, valid rows, invalid rows, warnings, swimmers analyzed, and events analyzed.
+
+## 6. Streamlit UI Design
+
+Main sections:
+1. title/instructions;
+2. upload area;
+3. Run Pipeline control;
+4. pipeline status;
+5. validation review;
+6. analysis dashboard;
+7. downloads.
+
+### Uploads
+Later use CSV/XLSX and potentially multiple files. Phase 5A accepts one CSV only.
+
+### Status
+Use `st.info()`, `st.success()`, `st.warning()`, and `st.error()`.
+
+### Metrics
+Use `st.metric()` for counts such as uploaded files, processed rows, valid/invalid rows, and swimmers analyzed.
+
+### Tables
+Use `st.dataframe()` for uploaded data, standardized data, invalid records, validation report, swimmer summary, and event rankings.
+
+### Filters
+Use widgets such as `st.selectbox()` for swimmer/event selection.
+
+### Charts
+Reuse Analyzer-generated charts. Do not rebuild analysis logic in `app.py`.
+
+### Downloads
+Use `st.download_button()` to expose generated reports/files.
+
+## 7. Streamlit State
+
+Streamlit reruns `app.py` when users interact with widgets. Use `st.session_state` only for values that must survive reruns, such as current results or current-run paths.
+
+## 8. Error Handling
+
+The coach should see understandable messages instead of raw tracebacks.
+
+User/input problems include unsupported file types, unreadable files, missing columns, and no valid records.
+
+Unexpected program errors should be logged technically while the UI shows a concise error.
+
+## 9. Phase Breakdown
+
+### Phase 5A — Streamlit Foundations
+Deliverables:
+- `PHASE5_NOTES.md`
+- `PHASE5_DESIGN.md`
+- basic `app.py`
+- screenshot of prototype running
+
+Prototype: one CSV upload, pandas preview, row-count metric, readable error. **No real pipeline connection.**
+
+### Phase 5B — Real File Upload
+Add CSV/XLSX, potentially multiple uploads, temporary input directory, safe writing of `UploadedFile` objects, and filename/extension preservation.
+
+### Phase 5C — Connect Pipeline
+Connect Standardizer → Validator → Analyzer using existing functions/result dictionaries. Preserve fail-fast behavior. Do not duplicate backend logic.
+
+### Phase 5D — Validation and Error UI
+Display valid/invalid counts, warnings, invalid records, validation report, and clear stage failures. Invalid records are not silently corrected.
+
+### Phase 5E — Swimmer Dashboard
+Display swimmer/event data such as first/latest/best/worst/average times, swim count, improvement, and progress chart using Analyzer outputs.
+
+### Phase 5F — Rankings and Charts
+Display event rankings, swimmer progress charts, event best-time charts, and coach summary information with useful filters.
+
+### Phase 5G — Downloads
+Provide downloads for standardized audit, valid/invalid records, validation report, swimmer summary, event rankings, coach summary, and other useful generated outputs.
+
+### Phase 5H — Testing
+Test no upload, valid CSV/XLSX, malformed files, missing columns, invalid/all-invalid/mixed data, duplicates, multiple uploads if supported, backend failures, rerun/session behavior, and downloads. Existing Phase 4 pytest tests must continue passing.
+
+### Phase 5I — API / FastAPI Introduction
+After the direct-call Streamlit app works, introduce a small API layer for learning.
+
+Possible endpoints:
+- `GET /health`
+- `POST /standardize`
+- `POST /validate`
+- `POST /analyze`
+
+Possible later alternative: `POST /pipeline`.
+
+Purpose: learn HTTP requests/responses, endpoints, GET/POST, JSON, status codes, and how endpoints call existing backend functions.
+
+Architecture:
+
+Client → HTTP request → FastAPI endpoint → Phase 4 function → result dictionary → HTTP/JSON response → client.
+
+Endpoints remain thin and do not replace backend modules.
+
+## 10. API Concepts Used
+
+**GET:** retrieve information, e.g. `GET /health`.
+
+**POST:** send data/files for processing, e.g. `POST /validate`.
+
+**Request:** data/file sent to an endpoint.
+
+**Response:** data returned by the API.
+
+**JSON:** structured text format commonly used for API results.
+
+Initial status codes to understand: **200, 201, 400, 404, 500**.
+
+## 11. Separation of Concerns
+
+Core rule:
+
+- Streamlit manages user experience/workflow.
+- FastAPI endpoints later manage HTTP communication.
+- Phase 4 modules manage swim-data logic.
+
+Both Streamlit and future API interfaces should reuse the same backend functions.
+
+This allows the backend to eventually support Streamlit, API clients, another frontend, or future meet-management integration without rewriting core rules.
+
+## 12. Out of Scope Initially
+
+Do not add yet: authentication, accounts, database, OAuth, API keys, microservices, Docker/Kubernetes, WebSockets, complex async architecture, or cloud deployment architecture.
+
+First priority is a correct local web application using the tested Phase 4 backend.
+
+## 13. Definition of Success
+
+Phase 5 is complete when a coach can:
+1. upload supported swim data;
+2. run the existing pipeline without command-line work;
+3. clearly see processing status;
+4. understand validation problems;
+5. view useful swimmer/event analysis;
+6. view charts;
+7. download generated reports.
+
+The web layer should make the backend easier to use without weakening the separation between Standardizer, Validator, and Analyzer.
+
+---
+
+# Phase 5B — Upload and Staging Architecture
+
+## Goal
+
+Phase 5B creates the integration layer between Streamlit uploads and the physical-file interface expected by the existing backend.
+
+The Standardizer, Validator, and Analyzer are not executed during this phase.
+
+## Architecture
+
+```text
+Coach
+  ↓
+st.file_uploader()
+  ↓
+List of UploadedFile objects
+  ↓
+stage_uploaded_files()
+  ↓
+Validate supported extension
+  ↓
+Create safe filename
+  ↓
+Prevent duplicate filename collision
+  ↓
+TemporaryDirectory
+  ↓
+Write physical CSV/XLSX files
+  ↓
+Check files are non-empty/readable
+  ↓
+Return staging result
+  ↓
+Streamlit displays success/errors
+  ↓
+TemporaryDirectory context ends
+  ↓
+Temporary files automatically deleted
+```
+
+## Upload Design
+
+The uploader accepts:
+
+```text
+.csv
+.xlsx
+```
+
+and uses:
+
+```python
+accept_multiple_files=True
+```
+
+There is no hardcoded maximum of three files.
+
+The returned value is a list of Streamlit `UploadedFile` objects.
+
+## Staging Layer
+
+The staging layer converts each `UploadedFile` into a physical file inside a `TemporaryDirectory`.
+
+The main staging function receives:
+
+```text
+uploaded files
+temporary directory path
+```
+
+and returns structured information about successful files and errors.
+
+The result structure is:
+
+```python
+{
+    "success": True/False,
+    "message": "...",
+    "files": [
+        {
+            "original_name": "...",
+            "staged_name": "...",
+            "path": "..."
+        }
+    ],
+    "errors": [...]
+}
+```
+
+This design keeps Streamlit UI code separate from filesystem logic.
+
+## Filename Safety
+
+The staging layer does not blindly use a user-supplied filename as a filesystem path.
+
+Directory components are removed using:
+
+```python
+Path(filename).name
+```
+
+The filename is then cleaned so unusual characters are replaced with underscores.
+
+The staged path is constructed underneath the temporary directory.
+
+## Duplicate Filename Strategy
+
+Duplicate original filenames are allowed, but they cannot share the same staged filename.
+
+Example:
+
+```text
+Original                  Staged
+
+meet_results.csv    →     meet_results.csv
+meet_results.csv    →     meet_results_2.csv
+meet_results.csv    →     meet_results_3.csv
+```
+
+This prevents one uploaded file from silently overwriting another.
+
+The original filename remains stored in the staging result for traceability and user display.
+
+## File Readability
+
+After a file is written to the temporary directory, the staging layer checks that:
+
+1. the file is not empty,
+2. CSV files can be opened with Pandas,
+3. XLSX files can be opened with Pandas.
+
+This is not swim-data validation.
+
+Standardization and validation rules remain in the existing backend modules.
+
+## Error Design
+
+One bad upload should not crash the entire application.
+
+For multiple uploads, successful files are recorded separately from failed files.
+
+Example:
+
+```text
+3 files uploaded
+       ↓
+2 readable files → successfully staged
+1 bad file       → error recorded
+       ↓
+Streamlit shows both results
+```
+
+## Temporary File Lifetime
+
+The temporary files only exist inside:
+
+```python
+with tempfile.TemporaryDirectory() as temp_dir:
+```
+
+When that context ends, the temporary directory and its contents are automatically deleted.
+
+A stored path string does not keep the underlying file alive.
+
+Because Streamlit can rerun `app.py` after user interactions, later code cannot assume that a temporary path from a previous run still points to an existing file.
+
+Phase 5B does not require persistence across reruns. This issue will be considered when the Standardizer is connected in Phase 5C.
+
+## Separation of Responsibilities
+
+```text
+Streamlit UI
+    ↓
+receives uploads and displays results
+
+Staging functions
+    ↓
+convert uploads into safe temporary physical files
+
+Standardizer
+    ↓
+NOT CALLED IN PHASE 5B
+
+Validator
+    ↓
+NOT CALLED IN PHASE 5B
+
+Analyzer
+    ↓
+NOT CALLED IN PHASE 5B
+```
+
+`standardizer.py` is not modified to understand Streamlit `UploadedFile` objects.
+
+This preserves the existing backend interface and keeps web-specific behavior in the integration layer.
+
+## Phase 5B Completion
+
+Phase 5B is complete when the application can:
+
+- accept multiple CSV/XLSX uploads,
+- recognize each uploaded file,
+- safely create temporary physical files,
+- prevent duplicate filename overwrites,
+- detect empty/unreadable files,
+- report successful and failed staging clearly,
+- automatically clean up temporary files,
+- complete without running any Phase 4 pipeline stage.
+
+---
+
+# Phase 5C — Streamlit to Standardizer Integration
+
+## Architecture
+
+Phase 5C connects the browser interface to the existing Phase 4 Standardizer.
+
+```text
+Coach
+  ↓
+Streamlit file uploader
+  ↓
+UploadedFile objects
+  ↓
+Review selected files
+  ↓
+Run Standardizer button
+  ↓
+TemporaryDirectory
+  ↓
+stage_uploaded_files()
+  ↓
+Physical CSV/XLSX files
+  ↓
+standardize_files()
+  ↓
+Result dictionary
+  ↓
+ ┌─────────────────────────────┐
+ │                             │
+Stats                       Output Files
+ │                             │
+ ↓                             ↓
+Files Processed       standardized_swim_data.xlsx
+Rows Processed        standardized_swim_data_audit.xlsx
+Warnings              standardization_warnings.xlsx
+ │                             │
+ └──────────────┬──────────────┘
+                ↓
+          Streamlit UI
+```
+
+## Responsibility Boundaries
+
+The application is divided into three responsibilities.
+
+```text
+Streamlit UI
+    ↓
+Upload files
+Display selected files
+Start processing
+Display results
+
+Staging Layer
+    ↓
+Create safe filenames
+Prevent filename collisions
+Write temporary physical files
+Check basic readability
+
+Standardizer
+    ↓
+Normalize coach data
+Generate warnings
+Generate standardized output
+Generate audit output
+Return result dictionary
+```
+
+Standardization logic remains in `standardizer.py`.
+
+It is not duplicated inside `app.py`.
+
+## Temporary Input Location
+
+Uploaded Streamlit files are written into a Python:
+
+```python
+tempfile.TemporaryDirectory()
+```
+
+The exact operating-system path is temporary and is not treated as a permanent project location.
+
+The staged files only exist while the `TemporaryDirectory` context is active.
+
+## Temporary Input Lifetime
+
+The sequence is:
+
+```text
+TemporaryDirectory created
+        ↓
+Uploads written to directory
+        ↓
+Files physically exist
+        ↓
+standardize_files() executes
+        ↓
+Standardizer finishes reading files
+        ↓
+TemporaryDirectory context exits
+        ↓
+Temporary uploaded files deleted
+```
+
+`standardize_files()` must execute before the temporary directory is deleted.
+
+## Standardizer Output Location
+
+Standardizer outputs are written to:
+
+```text
+outputs/standardized/
+```
+
+This is deliberately separate from the temporary input directory.
+
+Generated files therefore remain available after the uploaded temporary files have been deleted.
+
+The generated outputs are:
+
+```text
+standardized_swim_data.xlsx
+standardized_swim_data_audit.xlsx
+standardization_warnings.xlsx
+```
+
+## Result Dictionary Flow
+
+`standardize_files()` returns a structured result rather than requiring `app.py` to inspect the filesystem.
+
+```text
+standardize_files()
+        ↓
+{
+    success,
+    message,
+    files,
+    stats
+}
+        ↓
+Streamlit
+```
+
+The UI uses:
+
+```text
+success → success/failure decision
+message → user-facing status
+stats   → metrics
+files   → exact generated output paths
+```
+
+This keeps the interface between frontend and backend explicit.
+
+## Standardized Data Display
+
+After successful standardization, Streamlit loads the path returned as:
+
+```python
+result["files"]["standardized_file"]
+```
+
+and displays the resulting dataframe.
+
+The UI does not independently reconstruct or standardize the data.
+
+## Warning Display
+
+The Standardizer returns both:
+
+```python
+result["stats"]["warnings"]
+```
+
+and:
+
+```python
+result["files"]["warning_file"]
+```
+
+If warnings exist, Streamlit displays a warning status and loads the Standardizer-generated warning report.
+
+Warnings do not automatically change:
+
+```python
+result["success"]
+```
+
+to `False`.
+
+Therefore the UI distinguishes:
+
+```text
+Success with no warnings
+Success with warnings
+Failure
+```
+
+## Audit Output
+
+The audit output preserves provenance fields:
+
+```text
+source_file
+row_number
+```
+
+The clean standardized output does not require these fields for its main coach-facing view.
+
+The audit file exists for traceability and will be used when later pipeline stages need to identify the original source of a record.
+
+## Staging Failure Policy
+
+Each upload is staged independently.
+
+If some files fail but other files succeed:
+
+```text
+Good uploads → Standardizer
+Bad uploads  → staging error report
+```
+
+The Standardizer is called as long as at least one file was successfully staged.
+
+If zero files are successfully staged:
+
+```text
+0 usable files
+↓
+Standardizer is not called
+↓
+Clear error displayed
+```
+
+## Standardizer Failure
+
+If:
+
+```python
+result["success"] is False
+```
+
+the Streamlit application:
+
+1. displays a standardization failure message;
+2. displays `result["message"]`;
+3. does not attempt to treat the run as successful.
+
+No Validator or Analyzer follows the failed Standardizer.
+
+## Streamlit Reruns
+
+The processing action is controlled by:
+
+```text
+Run Standardizer
+```
+
+rather than automatically running whenever files are uploaded.
+
+This prevents normal Streamlit reruns from automatically triggering backend processing.
+
+Temporary input files do not survive after their `TemporaryDirectory` context ends.
+
+Standardizer outputs remain because they are stored separately in `outputs/standardized/`.
+
+No broad use of `st.session_state` is required for Phase 5C.
+
+## Phase 5C Implemented Pipeline
+
+```text
+Browser
+   ↓
+Streamlit
+   ↓
+UploadedFile objects
+   ↓
+Temporary upload staging
+   ↓
+Physical coach files
+   ↓
+STANDARDIZER
+   ↓
+Result dictionary
+   ↓
+Standardized data + Audit data + Warnings
+   ↓
+Streamlit metrics and tables
+```
+
+Phase 5C deliberately ends here.
+
+```text
+Validator  → NOT CONNECTED
+Analyzer   → NOT CONNECTED
+FastAPI    → NOT CONNECTED
+```
