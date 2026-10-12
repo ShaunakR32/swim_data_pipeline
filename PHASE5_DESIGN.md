@@ -738,3 +738,268 @@ Validator  → NOT CONNECTED
 Analyzer   → NOT CONNECTED
 FastAPI    → NOT CONNECTED
 ```
+## Phase 5D – Validator Integration and Validation Review UI
+
+### 1. Objective
+
+Connect the existing Phase 4 Validator to the Streamlit application without rewriting any backend validation logic.
+
+The application now supports uploading, staging, standardizing, validating, and reviewing swim records.
+
+The Analyzer is not connected in this phase.
+
+### 2. Updated Architecture
+
+```text
+Coach uploads CSV/XLSX files
+            |
+            v
+     Streamlit (app.py)
+            |
+            v
+    Temporary file staging
+            |
+            v
+   Standardizer (standardizer.py)
+            |
+            v
+   Persistent standardized audit file
+            |
+            v
+     Validator (validator.py)
+            |
+       +----+----+
+       |         |
+       v         v
+  Valid Data  Invalid Data
+       |         |
+       v         v
+    Future    Validation Report
+   Analyzer        |
+                   v
+              Human Review
+```
+
+### 3. Responsibility Separation
+
+**app.py**
+- Handles file uploads and temporary staging.
+- Coordinates Standardizer and Validator execution.
+- Displays processing results, metrics, and output tables.
+- Displays errors returned by the backend.
+
+**standardizer.py**
+- Reads uploaded coach files.
+- Standardizes columns and values.
+- Produces standardized data, audit data, and warnings.
+
+**validator.py**
+- Checks required fields, ages, events, dates, times, and duplicates.
+- Separates valid and invalid records.
+- Generates a validation report.
+
+Validation rules are not duplicated inside `app.py`.
+
+### 4. Standardizer → Validator Handoff
+
+The Standardizer returns the path to its audit file:
+
+```python
+audit_file = standardizer_result["files"]["audit_file"]
+```
+
+The application passes this file directly to Validator:
+
+```python
+validator_result = validate_file(
+    audit_file,
+    VALIDATION_OUTPUT_FOLDER,
+)
+```
+
+This avoids searching output directories or guessing filenames.
+
+The audit file is used instead of the clean standardized file because it preserves `source_file` and `row_number`.
+
+These fields allow rejected records to be traced back to their original uploaded data.
+
+### 5. Fail-Fast Execution
+
+The processing stages execute in order:
+
+```text
+Staging fails completely → STOP
+Standardizer fails       → STOP
+Validator fails          → STOP
+Validator succeeds       → Display results
+```
+
+Validator only runs when:
+
+```python
+standardizer_result["success"]
+```
+
+is `True`.
+
+A Validator failure displays its returned error message without crashing the application.
+
+Invalid records do not automatically mean Validator failed.
+
+### 6. Validator Result Dictionary
+
+The application uses the existing Validator result structure:
+
+```python
+{
+    "success": True,
+    "message": "...",
+    "files": {
+        "valid_file": ...,
+        "invalid_file": ...,
+        "validation_report": ...
+    },
+    "stats": {
+        "rows_checked": ...,
+        "valid_rows": ...,
+        "invalid_rows": ...,
+        "warnings": ...
+    }
+}
+```
+
+The Validation Summary displays the four statistics directly from this dictionary.
+
+The application does not independently recalculate these statistics.
+
+### 7. Validation Review Interface
+
+The interface displays four summary metrics:
+
+- Rows Checked
+- Valid Rows
+- Invalid Rows
+- Validation Warnings
+
+It also displays three separate sections:
+
+**Valid Records:** Records that passed validation and can eventually be sent to Analyzer.
+
+**Invalid Records:** Rejected records, including their validation errors and provenance where available.
+
+**Validation Report:** Individual validation problems. One invalid record can produce multiple report entries.
+
+The application does not automatically correct invalid records. Coaches must review and correct their original data before rerunning the pipeline.
+
+### 8. Validation Status Handling
+
+**All records valid**
+- Display a success message.
+- Show the valid records.
+
+**Mixed valid and invalid records**
+- Display a warning.
+- Show valid and invalid records separately.
+- Show the validation report for human review.
+
+**Zero valid records**
+- Display an error-style status explaining that analysis cannot proceed.
+- Continue displaying the invalid records and validation report.
+- Do not treat this as a Validator software failure.
+
+**Validator failure**
+- Display the returned error message.
+- Do not display successful validation results.
+- Stop further processing.
+
+### 9. Temporary File Lifecycle
+
+Uploaded files are temporarily staged using `TemporaryDirectory()`.
+
+The Standardizer reads these temporary files and writes persistent outputs to:
+
+```text
+outputs/standardized/
+```
+
+The Validator reads the persistent audit file and writes its own outputs to:
+
+```text
+outputs/validation/
+```
+
+The Validator does not need the original temporary uploaded files because its input is the Standardizer's persistent audit output.
+
+### 10. Phase 5D – Output Lifecycle Considerations
+
+The current backend uses fixed output filenames.
+
+Running the pipeline again can overwrite previous output files.
+
+The application uses file paths returned by the current processing result rather than searching for the newest file.
+
+This reduces the risk of displaying an unrelated output file.
+
+However, previous files may remain on disk after a failed run. The application must rely on the current stage's success status rather than treating file existence as proof of success.
+
+Future versions could use timestamped or run-specific output folders to preserve processing history and separate different runs.
+
+This is not implemented in Phase 5D.
+
+### 11. Streamlit Rerun Considerations
+
+Streamlit reruns the application script when users interact with certain controls.
+
+Currently, processing is controlled by the **Run Standardizer** button, which also triggers Validator after successful standardization.
+
+Results are displayed during that processing run.
+
+Persistent output files remain on disk after Streamlit reruns, but displayed results may disappear following an unrelated interaction.
+
+`st.session_state` was not introduced because Phase 5D does not require preserving results across those interactions.
+
+It may be considered later if the interface needs persistent result views or multi-step processing controls.
+
+### 12. Testing and Verification
+
+Manual testing covered:
+
+- Clean valid records.
+- Mixed valid and invalid records.
+- Multiple validation problems in one record.
+- All-invalid records.
+- Duplicate records.
+- Standardizer failure and fail-fast behavior.
+- Validator failure caused by a locked output file.
+- Multiple-file provenance.
+- Repeated processing and output modification.
+
+The tests confirmed that validation problems remain traceable using `source_file` and `row_number`.
+
+Automated regression testing:
+
+```text
+Command: python -m pytest
+Result: 59 passed in 1.85s
+```
+
+All existing Standardizer and Validator automated tests passed.
+
+### 13. Phase 5D Boundaries
+
+Phase 5D implements:
+
+```text
+Upload → Stage → Standardize → Validate → Review
+```
+
+The following remain outside this phase:
+
+- Analyzer integration
+- Swimmer dashboards
+- Rankings and charts
+- Download controls
+- Database and authentication
+- FastAPI and deployment
+
+The next phase will connect validated records to the Analyzer after Phase 5D receives approval.

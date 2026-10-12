@@ -4,13 +4,15 @@ from pathlib import Path
 
 import pandas as pd
 import streamlit as st
+# Statements below import the file functions to use here
 
 from standardizer import standardize_files
+from validator import validate_file
 
 
 SUPPORTED_EXTENSIONS = {".csv", ".xlsx"}
 STANDARDIZED_OUTPUT_FOLDER = Path("outputs/standardized")
-
+VALIDATION_OUTPUT_FOLDER = Path("outputs/validation")
 
 # --------------------------------------------------
 # Phase 5B staging functions
@@ -396,19 +398,160 @@ def display_audit_information(audit_file):
             "The audit file was created, "
             f"but could not be inspected: {error}"
         )
+def display_validator_result(result):
+    """Display the result returned by the Phase 4 Validator."""
 
+    if not result["success"]:
+        st.error("Validation could not be completed.")
+        st.error(result["message"])
+        return
+
+    stats = result["stats"]
+    files = result["files"]
+
+    valid_rows = stats["valid_rows"]
+    invalid_rows = stats["invalid_rows"]
+
+    st.subheader("Validation Summary")
+
+    column1, column2, column3, column4 = st.columns(4)
+
+    column1.metric(
+        "Rows Checked",
+        stats["rows_checked"],
+    )
+
+    column2.metric(
+        "Valid Rows",
+        valid_rows,
+    )
+
+    column3.metric(
+        "Invalid Rows",
+        invalid_rows,
+    )
+
+    column4.metric(
+        "Validation Warnings",
+        stats["warnings"],
+    )
+
+    if valid_rows == 0:
+        st.error(
+            "No records passed validation. "
+            "Analysis cannot proceed until the source data is corrected."
+        )
+
+    elif invalid_rows > 0:
+        st.warning(
+            f"Validation completed. "
+            f"{valid_rows} record(s) are valid and "
+            f"{invalid_rows} record(s) require review."
+        )
+    
+
+    else:
+        st.success(
+            "Validation completed successfully. "
+            "All records passed validation."
+        )
+    display_valid_records(
+        files["valid_file"]
+    )
+
+    display_invalid_records(
+        files["invalid_file"]
+    )
+
+    display_validation_report(
+        files["validation_report"]
+    )
+def display_valid_records(valid_file):
+    """Display records that passed validation."""
+
+    st.subheader("Valid Records")
+
+    try:
+        valid_df = pd.read_excel(valid_file)
+
+        if valid_df.empty:
+            st.info("No records passed validation.")
+            return
+
+        st.dataframe(
+            valid_df,
+            use_container_width=True,
+        )
+
+    except Exception as error:
+        st.error(
+            "The valid-record file was created, "
+            f"but could not be displayed: {error}"
+        )
+
+
+def display_invalid_records(invalid_file):
+    """Display records that failed validation."""
+
+    st.subheader("Invalid Records")
+
+    try:
+        invalid_df = pd.read_excel(invalid_file)
+
+        if invalid_df.empty:
+            st.info("No invalid records were found.")
+            return
+
+        st.dataframe(
+            invalid_df,
+            use_container_width=True,
+        )
+
+    except Exception as error:
+        st.error(
+            "The invalid-record file was created, "
+            f"but could not be displayed: {error}"
+        )
+
+
+def display_validation_report(validation_report):
+    """Display individual validation problems."""
+
+    st.subheader("Validation Report")
+
+    try:
+        report_df = pd.read_excel(
+            validation_report
+        )
+
+        if report_df.empty:
+            st.info(
+                "No validation problems were reported."
+            )
+            return
+
+        st.dataframe(
+            report_df,
+            use_container_width=True,
+        )
+
+    except Exception as error:
+        st.error(
+            "The validation report was created, "
+            f"but could not be displayed: {error}"
+        )
 
 # --------------------------------------------------
 # Streamlit UI
 # --------------------------------------------------
 
 st.title(
-    "Swim Data Pipeline – Phase 5C"
+    "Swim Data Pipeline – Phase 5D"
 )
 
 st.write(
-    "Upload CSV or Excel swim files, "
-    "review the selected files, and run the Standardizer."
+    "Upload CSV or Excel swim files, review the selected files, "
+    "and run standardization and validation."
 )
 
 
@@ -444,7 +587,7 @@ else:
         )
 
     if st.button(
-        "Run Standardizer",
+        "Run Standardizer and Validator",
         type="primary",
     ):
 
@@ -479,7 +622,16 @@ else:
                 display_standardizer_result(
                     standardizer_result
                 )
+                if standardizer_result["success"]:
+                    audit_file = standardizer_result["files"]["audit_file"]
 
+                    validator_result = validate_file(
+                        audit_file,
+                        VALIDATION_OUTPUT_FOLDER,
+    )
+                    display_validator_result(
+                        validator_result
+    )
             else:
 
                 st.error(
@@ -489,6 +641,6 @@ else:
 
 
 st.caption(
-    "Phase 5C: Upload → Temporary Staging → Standardizer → Display Results. "
-    "Validator and Analyzer are not run."
+    "Phase 5D: Upload → Temporary Staging → Standardizer → Validator → Display Results. "
+    "Analyzer is still not run."
 )

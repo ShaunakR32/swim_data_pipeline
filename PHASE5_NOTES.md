@@ -843,3 +843,57 @@ DISPLAY STANDARDIZATION RESULT
 The Validator and Analyzer are not called.
 
 They will be connected in later phases.
+
+## Phase 5D – Validator Integration
+
+### Goal
+Connect the existing Phase 4 Validator to the Streamlit application without rewriting backend validation logic.
+
+### Implementation
+- Imported validate_file() from validator.py.
+- Created a persistent validation output directory.
+- Passed the Standardizer's audit_file directly to Validator.
+- Ensured Validator only runs when Standardizer succeeds.
+- Used the Validator's returned result dictionary to display results.
+
+### Validation UI
+The application now displays:
+- Rows Checked
+- Valid Rows
+- Invalid Rows
+- Validation Warnings
+- Valid Records
+- Invalid Records
+- Validation Report
+
+### Error Handling
+- Standardizer failure prevents Validator from running.
+- Validator failure displays an error without crashing Streamlit.
+- Invalid records are kept separate from valid records.
+- Zero valid records produces a warning that analysis cannot proceed.
+- Validation warnings do not automatically mean Validator failed.
+
+### Provenance
+The audit file preserves source_file and row_number.
+These fields allow invalid records to be traced back to their original uploaded files.
+
+### Manual Testing
+- Clean valid data: Passed
+- Mixed valid and invalid data: Passed
+- Multiple validation errors: Passed
+- All-invalid data: Passed
+- Duplicate records: Passed
+- Standardizer failure: Passed
+- Validator failure: Passed
+- Multiple-file provenance: Passed
+- Repeated processing: Passed
+
+### Automated Regression Testing
+Command: python -m pytest
+
+Result: 59 passed in 1.85s
+
+### Phase Boundary
+Phase 5D connects upload, staging, standardization, validation, and result display.
+
+Analyzer is not connected yet.
