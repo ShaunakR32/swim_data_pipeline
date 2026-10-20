@@ -897,3 +897,176 @@ Result: 59 passed in 1.85s
 Phase 5D connects upload, staging, standardization, validation, and result display.
 
 Analyzer is not connected yet.
+
+## Phase 5E — Implementation Notes and Test Results
+
+**Status:** Implementation completed; ready for reviewer assessment.
+
+### 1. Completed Features
+
+- Connected the Phase 4 Analyzer to the Streamlit application.
+- Added a valid-record check before Analyzer execution.
+- Implemented unique UUID-based output folders.
+- Added Analyzer success and failure messages.
+- Loaded Analyzer summary data into Streamlit session state.
+- Stored validated individual swim records for chart generation.
+- Added swimmer and event dropdowns.
+- Added seven performance metrics.
+- Integrated swimmer progress charts using the existing Analyzer chart function.
+- Added single-swim trend messaging.
+- Added stale-result protection when uploads change or a new run starts.
+- Updated the application title, button label, and footer to reflect Phase 5E.
+
+### 2. Manual Test Results
+
+**Test A — Single Valid Record**
+
+Input: `correct_swim_data.xlsx`
+
+Results:
+
+- 1 record checked.
+- 1 valid record.
+- 0 invalid records.
+- Analyzer completed successfully.
+- 1 swimmer and 1 event analyzed.
+- 2 Analyzer charts generated.
+- Dashboard displayed all seven metrics.
+- Progress chart displayed one point at 114.04 seconds.
+- Single-swim trend message displayed correctly.
+
+**Result: PASS**
+
+**Test B — Multiple Swimmers and Events**
+
+Input: `phase5e_multi_swimmer_test.csv`
+
+Tested two swimmers across two events.
+
+Verified results:
+
+| Swimmer | Event | Swims | Best Time | Improvement |
+|---|---|---:|---:|---:|
+| Alex_Carter | 200 Fly | 3 | 110.20 s | +8.30 s |
+| Alex_Carter | 100 Free | 1 | 55.80 s | +0.00 s |
+| Jamie_Lee | 200 Fly | 2 | 121.00 s | +4.00 s |
+| Jamie_Lee | 100 Free | 1 | 61.20 s | +0.00 s |
+
+Swimmer selection, event filtering, metrics, and progress charts displayed the expected values.
+
+**Result: PASS**
+
+**Test C — Mixed Valid and Invalid Records**
+
+Inputs:
+
+- `correct_swim_data.xlsx`
+- `invalid_age_decimal.xlsx`
+
+Results:
+
+- 2 records checked.
+- 1 valid record.
+- 1 invalid record.
+- Invalid record identified in the validation report.
+- Source file and original row number preserved.
+- Analyzer processed only the valid record.
+- Dashboard displayed the valid 114.04-second performance.
+
+**Result: PASS**
+
+**Test D — All-Invalid Records**
+
+Input: `broken_and_edge_cases.csv`
+
+Results:
+
+- 9 records checked.
+- 0 valid records.
+- 9 invalid records.
+- 63 validation-report entries.
+- Validation report displayed.
+- Analyzer skipped.
+- No stale dashboard displayed.
+- No Python exception after correcting the Analyzer condition.
+
+**Result: PASS**
+
+**Test E — Uploaded File Changes**
+
+Verified that removing or replacing uploaded files clears the previous dashboard before a new pipeline run.
+
+**Result: PASS**
+
+**Test F — Analyzer Failure Handling**
+
+Added `tests/test_phase5e_analyzer_failure.py`.
+
+Four isolated tests passed:
+
+1. Analyzer failure shows an error without storing dashboard results.
+2. All-invalid records skip Analyzer execution.
+3. Validator failure skips Analyzer execution.
+4. Analyzer success checks are guarded and not duplicated.
+
+These are isolated code-level tests, not a complete Streamlit browser failure test.
+
+**Result: PASS**
+
+### 3. Automated Regression Tests
+
+Command:
+
+`python -m pytest`
+
+Final results:
+
+- Existing Standardizer and Validator tests: 59 passed.
+- New Phase 5E tests: 4 passed.
+- **Total: 63 passed in 2.08 seconds.**
+- No failed tests.
+
+### 4. Bugs Identified and Corrected
+
+**Bug 1 — Undefined `run_folder`**
+
+Cause: Incorrect placement of the run-folder assignment.
+
+Resolution: Generate the UUID run folder inside the pipeline button handler.
+
+**Bug 2 — Incorrect placement of dashboard metrics**
+
+Cause: Metrics code referenced `selected_data` outside the dashboard section.
+
+Resolution: Moved the metrics into the appropriate dashboard scope.
+
+**Bug 3 — Undefined `analyzer_result`**
+
+Cause: The Analyzer success check ran even when zero valid records prevented Analyzer execution. A duplicate condition also existed.
+
+Resolution: Removed the duplicate condition and nested the Analyzer success/failure handling inside the valid-record check.
+
+**Bug 4 — Stale dashboard results**
+
+Cause: Streamlit session state could retain previous results after uploaded files changed.
+
+Resolution: Clear both `swimmer_summary` and `valid_records` when uploaded file contents change or a new run starts.
+
+### 5. Current Limitations
+
+- Generated output files remain in UUID run folders until manually removed.
+- Coaches cannot yet download generated reports directly through the Streamlit interface.
+- Session-state data is not permanent storage.
+- The new Phase 5E tests do not replace full end-to-end browser testing.
+
+### 6. Phase 5E Completion Summary
+
+The application now supports:
+
+**Upload → Standardize → Validate → Analyze → Display Dashboard**
+
+Successful runs produce swimmer statistics and progress charts. Invalid records remain available for review but are excluded from analysis.
+
+The implementation has passed the recorded manual checks and all 63 automated tests.
+
+**Next milestone:** Submit Phase 5E for reviewer approval before proceeding with additional features.

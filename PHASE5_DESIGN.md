@@ -1003,3 +1003,158 @@ The following remain outside this phase:
 - FastAPI and deployment
 
 The next phase will connect validated records to the Analyzer after Phase 5D receives approval.
+# Phase 5E — Swimmer Performance Dashboard Design
+
+## 1. Existing Analyzer Review
+
+**Main function:** `analyze_results(validated_file, output_folder, chart_folder)`
+
+**Input:** The Validator's valid-record Excel file.
+
+**Required columns:** `swimmer_name`, `event`, `meet_date`, `time_seconds`.
+
+**Reports generated:**
+- Swimmer Summary
+- Event Rankings
+- Coach Summary
+
+**Charts generated:**
+- Swimmer Progress Chart
+- Event Best Times Chart
+
+**Available performance metrics:**
+- First time
+- Latest time
+- Best time
+- Worst time
+- Average time
+- Swim count
+- Improvement to latest
+- Improvement to best
+- Improvement percentage
+
+**Identified gap:** The current progress chart includes every swimmer/event combination. Phase 5E requires a chart filtered to the selected swimmer and event.
+
+**Design decision:** Reuse existing Analyzer calculations and chart functions. Keep `app.py` responsible for selection, display, and workflow coordination.
+
+The application will use st.session_state to preserve Analyzer results across Streamlit reruns. Changing the selected swimmer or event will update the dashboard without rerunning the pipeline. A new upload and processing run will replace the previous session results. Temporary output files may be deleted once the required data and downloadable file contents have been safely retained.
+## Phase 5E — Analyzer Integration and Swimmer Performance Dashboard
+
+### 1. Objective
+
+Phase 5E extends the Streamlit application to run the Analyzer after successful validation and display swimmer performance statistics and progress charts.
+
+The existing Phase 4 Standardizer, Validator, and Analyzer remain separate backend modules. Streamlit coordinates their execution and displays the results.
+
+### 2. Pipeline Architecture
+
+The complete processing sequence is:
+
+1. Coach uploads CSV/XLSX files.
+2. Uploaded files are staged in a temporary directory.
+3. Standardizer processes the staged files.
+4. Validator checks the Standardizer's audit file.
+5. Only valid records are passed to the Analyzer.
+6. Analyzer generates swimmer summaries and chart outputs.
+7. Streamlit displays the results in an interactive dashboard.
+
+**Execution rules:**
+
+- Standardizer failure stops downstream processing.
+- Validator failure prevents Analyzer execution.
+- Zero valid records prevents Analyzer execution.
+- Invalid records are excluded from analysis.
+- Analyzer failure displays an error without saving new dashboard data.
+- Successful analysis makes the dashboard available.
+
+### 3. Unique Run Directories
+
+Each pipeline execution receives a unique identifier generated using `uuid4().hex`.
+
+Outputs are organized under:
+
+- `outputs/runs/<run_id>/standardized/`
+- `outputs/runs/<run_id>/validation/`
+- `outputs/runs/<run_id>/analysis/`
+- `outputs/runs/<run_id>/charts/`
+
+This prevents separate executions from overwriting each other's output files.
+
+Uploaded files are staged using `tempfile.TemporaryDirectory()`, which removes the temporary staging directory when processing finishes.
+
+**Current limitation:** Generated output directories are persistent. Automatic deletion and coach downloads are not yet implemented.
+
+### 4. Session-State Management
+
+Streamlit uses `st.session_state` to retain two datasets:
+
+- `swimmer_summary`: Aggregated performance statistics returned by the Analyzer.
+- `valid_records`: Individual validated swim records, including dates and times.
+
+The application clears both datasets when:
+
+- The uploaded file selection or contents change.
+- A new pipeline execution begins.
+
+Uploaded file changes are detected using filenames and SHA-256 content hashes.
+
+Changing dashboard selections does not require rerunning the Standardizer, Validator, or Analyzer.
+
+### 5. Interactive Swimmer Dashboard
+
+The dashboard provides:
+
+- Swimmer selection dropdown.
+- Event selection dropdown, filtered by the selected swimmer.
+- Filtered swimmer/event summary table.
+- Seven performance metrics:
+  - First Time
+  - Latest Time
+  - Best Time
+  - Worst Time
+  - Average Time
+  - Total Swims
+  - Improvement
+
+Positive improvement represents a faster latest performance relative to the first recorded performance.
+
+### 6. Swimmer Progress Charts
+
+The application reuses the existing `create_swimmer_progress_chart()` function from `analyzer.py`.
+
+The chart uses validated individual swim records filtered by swimmer and event.
+
+- Horizontal axis: Meet date.
+- Vertical axis: Swim time in seconds.
+- Lower times represent faster performances.
+- The chart visually places faster performances higher.
+
+Charts are generated in memory using `BytesIO` and displayed through Streamlit.
+
+When only one swim exists, the application explains that a performance trend cannot yet be determined.
+
+### 7. Error Handling
+
+The dashboard is populated only after successful Analyzer execution.
+
+The application distinguishes between:
+
+- Successful validation with valid records.
+- Successful validation with zero valid records.
+- Validator execution failure.
+- Analyzer execution failure.
+
+A failed or newly started run must not display results from a previous successful run.
+
+### 8. Phase Boundaries and Future Work
+
+Phase 5E focuses on connecting the existing backend to an interactive dashboard.
+
+Deferred features include:
+
+- Immediate downloads of reports and charts for coaches.
+- Automatic cleanup of completed run directories.
+- Output retention policies.
+- Additional dashboard features and user-facing refinements.
+
+These features are not required for Phase 5E completion.

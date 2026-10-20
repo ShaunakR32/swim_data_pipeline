@@ -19,3 +19,5 @@ outputs/logs/*
 !outputs/analysis/.gitkeep
 !outputs/charts/.gitkeep
 !outputs/logs/.gitkeep
+# Generated pipeline results
+outputs/
