@@ -540,12 +540,13 @@ def display_validation_report(validation_report):
 # --------------------------------------------------
 
 st.title(
-    "Swim Data Pipeline – Phase 5E"
+    "Swim Data Pipeline – Phase 5F"
 )
 
 st.write(
     "Upload CSV or Excel swim files, review the selected files, "
-    "and run standardization and validation."
+    "and run standardization, validation, and analysis. "
+    "Explore swimmer performance in the interactive dashboard."
 )
 
 
@@ -567,7 +568,8 @@ if st.session_state.get("uploaded_signature") != uploaded_signature:
     st.session_state["uploaded_signature"] = uploaded_signature
     st.session_state.pop("valid_records", None)
     st.session_state.pop("swimmer_summary", None)
-
+    st.session_state.pop("event_rankings", None)
+    st.session_state.pop("coach_summary", None)
 
 if not uploaded_files:
 
@@ -599,6 +601,8 @@ else:
     ):
         st.session_state.pop("valid_records", None)
         st.session_state.pop("swimmer_summary", None)
+        st.session_state.pop("event_rankings", None)
+        st.session_state.pop("coach_summary", None)
         run_folder = RUNS_OUTPUT_FOLDER / uuid4().hex
         with tempfile.TemporaryDirectory() as temp_dir:
 
@@ -665,6 +669,11 @@ else:
                             )
                             st.session_state["valid_records"] = pd.read_excel(
                                 valid_file
+                            )
+                            st.session_state["event_rankings"] = pd.read_excel(analyzer_result["files"]["event_rankings"])
+                            st.session_state["coach_summary"] = pd.read_excel(
+                                analyzer_result["files"]["coach_summary"],
+                                sheet_name=None
                             )
                         else:
                             st.error(analyzer_result["message"])
@@ -767,7 +776,82 @@ if "swimmer_summary" in st.session_state:
                         "Only one recorded swim is available. "
                         "A performance trend cannot yet be determined."
                     )
+if "event_rankings" in st.session_state:
+    st.subheader("Event Rankings")
+
+    rankings_df = st.session_state["event_rankings"]
+
+    required_columns = {"event", "swimmer_name", "best_time", "rank"}
+
+    if not required_columns.issubset(rankings_df.columns):
+        st.error("Event Rankings report is missing required columns.")
+
+    elif rankings_df.empty:
+        st.info("No event rankings are available.")
+
+    else:
+        events = sorted(rankings_df["event"].dropna().unique())
+
+        if len(events) == 0:
+            st.info("No events are available.")
+
+        else:
+            selected_ranking_event = st.selectbox(
+                "Select Ranking Event",
+                events,
+            )
+
+            event_rows = rankings_df[
+                rankings_df["event"] == selected_ranking_event
+            ][["rank", "swimmer_name", "best_time"]]
+
+            st.dataframe(
+                event_rows,
+                use_container_width=True,
+                hide_index=True,
+            )
+if "coach_summary" in st.session_state:
+    st.subheader("Coach Summary")
+
+    overview_df = st.session_state["coach_summary"]["Overview"]
+    overview = overview_df.iloc[0]
+
+    col1, col2, col3, col4 = st.columns(4)
+
+    col1.metric("Swimmers", int(overview["unique_swimmers"]))
+    col2.metric("Events", int(overview["unique_events"]))
+    col3.metric("Valid Swims", int(overview["total_valid_swims"]))
+    col4.metric(
+        "Swimmer-Event Pairs",
+        int(overview["swimmer_event_combinations"]),
+    )
+    st.subheader("Event Champions")
+
+    champions_df = st.session_state["coach_summary"]["Event Champions"]
+
+    st.dataframe(
+        champions_df[["event", "swimmer_name", "best_time"]],
+        use_container_width=True,
+        hide_index=True,
+    )
+    st.subheader("Top Improved")
+
+    improved_df = st.session_state["coach_summary"]["Top Improved"]
+
+    st.dataframe(
+        improved_df[
+            [
+                "swimmer_name",
+                "event",
+                "swim_count",
+                "improvement_to_latest",
+                "improvement_percentage",
+            ]
+        ],
+        use_container_width=True,
+        hide_index=True,
+    )
 st.caption(
-    "Phase 5E: Upload → Standardizer → Validator → "
-    "Analyzer → Swimmer Dashboard."
+    "Phase 5F: Upload → Standardizer → Validator → "
+    "Analyzer → Swimmer Dashboard → Coach Summary."
 )

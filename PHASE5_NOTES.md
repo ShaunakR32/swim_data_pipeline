@@ -900,7 +900,7 @@ Analyzer is not connected yet.
 
 ## Phase 5E — Implementation Notes and Test Results
 
-**Status:** Implementation completed; ready for reviewer assessment.
+**Status:** Implementation completed; ready for revision assessment.
 
 ### 1. Completed Features
 
@@ -1069,4 +1069,104 @@ Successful runs produce swimmer statistics and progress charts. Invalid records 
 
 The implementation has passed the recorded manual checks and all 63 automated tests.
 
-**Next milestone:** Submit Phase 5E for reviewer approval before proceeding with additional features.
+**Next milestone:** Submit Phase 5E for revision before proceeding with additional features.
+
+# Phase 5F — Implementation Notes
+
+## 1. What I Completed
+
+I extended the Streamlit dashboard to display two additional Analyzer reports:
+
+**Event Rankings**
+- Added a dropdown to select a swimming event.
+- Displayed each swimmer's rank and best time.
+- Used the rankings already calculated by `analyzer.py`.
+- Added checks for empty reports and missing columns.
+
+**Coach Summary**
+- Added four overview metrics: swimmers, events, valid swims, and swimmer-event pairs.
+- Added an Event Champions table.
+- Added a Top Improved table showing swim count and improvement.
+- Loaded all three worksheets from `coach_summary.xlsx`.
+
+## 2. Changes to app.py
+
+I added two session-state variables:
+
+- `event_rankings`
+- `coach_summary`
+
+The Event Rankings report is loaded with `pd.read_excel()`.
+
+The Coach Summary uses `sheet_name=None` to load all three worksheets into a dictionary.
+
+I also updated both session-state clearing locations so all four datasets are removed when:
+- The uploaded files change.
+- A new pipeline run begins.
+
+This prevents old results from appearing after a different dataset is uploaded.
+
+## 3. Important Design Decisions
+
+**Reuse backend calculations:** Rankings, best times, and improvement percentages remain calculated in `analyzer.py`. Streamlit only displays these results.
+
+**Use session state:** Changing a dropdown updates the displayed data without rerunning the Standardizer, Validator, or Analyzer.
+
+**Keep the existing event chart as an output:** The Analyzer generates an event best-times chart, but I did not add it to the dashboard because comparing times across different swimming events can be misleading.
+
+**Preserve existing functionality:** I did not modify the Standardizer, Validator, or Analyzer modules.
+
+## 4. Testing Completed
+
+I completed ten test scenarios covering:
+
+1. Replacing an uploaded dataset.
+2. Processing an all-invalid dataset.
+3. Processing mixed valid and invalid records.
+4. Running Analyzer failure-handling tests.
+5. Running the complete automated test suite.
+6. Switching dashboard selections without rerunning the pipeline.
+7. Removing all uploaded files.
+8. Running the same dataset twice.
+9. Recovering after an invalid dataset.
+10. Comparing dashboard values against the Excel reports.
+
+**Automated results:**
+- Analyzer failure-handling tests: 4 passed.
+- Full regression suite: 63 passed.
+
+**Multi-swimmer verification:**
+- 2 swimmers
+- 2 events
+- 7 valid swims
+- 4 swimmer-event pairs
+
+Event Rankings, Event Champions, and Top Improved values matched the Excel outputs.
+
+## 5. Problems and Lessons Learned
+
+**Session-state clearing:** I needed to update both clearing locations, not just the Run button, to prevent stale data.
+
+**Excel worksheets:** I learned that `pd.read_excel()` normally reads one worksheet, while `sheet_name=None` reads all worksheets.
+
+**Dashboard organization:** Separate sections for rankings, team metrics, champions, and improvements make the results easier to understand.
+
+**Avoiding duplicate logic:** Reusing Analyzer outputs makes the application easier to test and maintain.
+
+**UI readability:** I shortened the metric label from "Swimmer-Event Combinations" to "Swimmer-Event Pairs" because the original label was truncated.
+
+## 6. Remaining Limitations
+
+- The missing-column handling in Event Rankings has not been manually tested with a deliberately modified report.
+- The Analyzer failure tests are automated; a failure was not manually triggered through the Streamlit interface.
+- The dashboard currently displays raw column names in several tables.
+- Improvement percentages could be formatted to two decimal places for readability.
+- The generated event best-times chart is not displayed in Streamlit.
+
+## 7. Phase 5F Status
+
+**Implementation complete.**
+
+Event Rankings and Coach Summary are working, the existing automated tests pass, and the dashboard results match the Analyzer reports.
+
+The phase is ready for revision feedback, with the remaining limitations documented.
