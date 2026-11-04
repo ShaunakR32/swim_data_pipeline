@@ -813,44 +813,100 @@ if "event_rankings" in st.session_state:
 if "coach_summary" in st.session_state:
     st.subheader("Coach Summary")
 
-    overview_df = st.session_state["coach_summary"]["Overview"]
-    overview = overview_df.iloc[0]
+    overview_df = st.session_state["coach_summary"].get("Overview")
 
-    col1, col2, col3, col4 = st.columns(4)
+    required_columns = {
+        "unique_swimmers",
+        "unique_events",
+        "total_valid_swims",
+        "swimmer_event_combinations",
+    }
 
-    col1.metric("Swimmers", int(overview["unique_swimmers"]))
-    col2.metric("Events", int(overview["unique_events"]))
-    col3.metric("Valid Swims", int(overview["total_valid_swims"]))
-    col4.metric(
-        "Swimmer-Event Pairs",
-        int(overview["swimmer_event_combinations"]),
-    )
+    if overview_df is None:
+        st.error("Overview worksheet is missing.")
+
+    elif overview_df.empty:
+        st.warning("Overview worksheet contains no data.")
+
+    elif not required_columns.issubset(overview_df.columns):
+        missing = required_columns - set(overview_df.columns)
+        st.error(f"Overview is missing columns: {sorted(missing)}")
+
+    else:
+        overview = overview_df.iloc[0]
+
+        col1, col2, col3, col4 = st.columns(4)
+
+        col1.metric("Swimmers", int(overview["unique_swimmers"]))
+        col2.metric("Events", int(overview["unique_events"]))
+        col3.metric("Valid Swims", int(overview["total_valid_swims"]))
+        col4.metric(
+            "Swimmer-Event Pairs",
+            int(overview["swimmer_event_combinations"]),
+        )
     st.subheader("Event Champions")
 
-    champions_df = st.session_state["coach_summary"]["Event Champions"]
+    champions_df = st.session_state["coach_summary"].get("Event Champions")
 
-    st.dataframe(
-        champions_df[["event", "swimmer_name", "best_time"]],
-        use_container_width=True,
-        hide_index=True,
-    )
+    required_champion_columns = {
+        "event",
+        "swimmer_name",
+        "best_time",
+    }
+
+    if champions_df is None:
+        st.error("Event Champions worksheet is missing.")
+
+    elif champions_df.empty:
+        st.warning("Event Champions worksheet contains no data.")
+
+    elif not required_champion_columns.issubset(champions_df.columns):
+        missing = required_champion_columns - set(champions_df.columns)
+        st.error(f"Event Champions is missing columns: {sorted(missing)}")
+
+    else:
+        st.dataframe(
+            champions_df[["event", "swimmer_name", "best_time"]],
+            use_container_width=True,
+            hide_index=True,
+        )
+
     st.subheader("Top Improved")
 
-    improved_df = st.session_state["coach_summary"]["Top Improved"]
+    improved_df = st.session_state["coach_summary"].get("Top Improved")
 
-    st.dataframe(
-        improved_df[
-            [
-                "swimmer_name",
-                "event",
-                "swim_count",
-                "improvement_to_latest",
-                "improvement_percentage",
-            ]
-        ],
-        use_container_width=True,
-        hide_index=True,
-    )
+    required_improved_columns = {
+        "swimmer_name",
+        "event",
+        "swim_count",
+        "improvement_to_latest",
+        "improvement_percentage",
+    }
+
+    if improved_df is None:
+        st.error("Top Improved worksheet is missing.")
+
+    elif improved_df.empty:
+        st.warning("Top Improved worksheet contains no data.")
+
+    elif not required_improved_columns.issubset(improved_df.columns):
+        missing = required_improved_columns - set(improved_df.columns)
+        st.error(f"Top Improved is missing columns: {sorted(missing)}")
+
+    else:
+        st.dataframe(
+            improved_df[
+                [
+                    "swimmer_name",
+                    "event",
+                    "swim_count",
+                    "improvement_to_latest",
+                    "improvement_percentage",
+                ]
+            ],
+            use_container_width=True,
+            hide_index=True,
+        )
 st.caption(
     "Phase 5F: Upload → Standardizer → Validator → "
     "Analyzer → Swimmer Dashboard → Coach Summary."

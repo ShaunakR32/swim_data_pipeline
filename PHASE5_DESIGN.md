@@ -1218,3 +1218,5 @@ Phase 5F extends only the Streamlit presentation layer.
 The implementation was checked using valid, invalid, mixed, and multi-swimmer datasets.
 
 Ten manual test scenarios were completed. The existing automated regression suite passed all 63 tests.
+
+Coach Summary validates worksheet existence, nonempty data, and required columns before displaying each section. Invalid sections show Streamlit error or warning messages without preventing valid sections from displaying.

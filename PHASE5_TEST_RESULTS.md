@@ -311,4 +311,19 @@ This keeps the application responsive and makes the code easier to maintain.
 - Session-state clearing verified.
 - Existing backend modules preserved.
 
-Phase 5F is ready for reviewer assessment, with the remaining limitations documented.
+Phase 5F is ready for reviewing, with the remaining limitations documented.
+## Phase 5F — Final Correction: Coach Summary Error Handling
+
+**Objective:** Ensure missing or incomplete Coach Summary worksheets produce understandable messages without crashing Streamlit.
+
+| Test | Expected Result | Actual Result | Status |
+|---|---|---|---|
+| Missing Event Champions worksheet | Display an error; other sections remain available | Expected error displayed; Overview and Top Improved remained functional | PASS |
+| Empty Overview worksheet | Display a warning instead of accessing a missing row | Warning displayed; Event Champions and Top Improved remained functional | PASS |
+| Missing `unique_swimmers` column | Identify the missing column without crashing | Correct column identified; other sections remained functional | PASS |
+| Normal valid dataset | All three Coach Summary sections display correctly | Metrics and both tables displayed correctly | PASS |
+| Existing automated tests | No regressions | 63 passed in 2.80 seconds | PASS |
+
+**Testing method:** The three error scenarios were simulated by temporarily modifying the Coach Summary data stored in Streamlit session state. The temporary test code was removed afterward.
+
+**Implementation:** Added worksheet existence, empty-data, and required-column checks to Overview, Event Champions, and Top Improved. No Analyzer changes were required.
