@@ -327,3 +327,25 @@ Phase 5F is ready for reviewing, with the remaining limitations documented.
 **Testing method:** The three error scenarios were simulated by temporarily modifying the Coach Summary data stored in Streamlit session state. The temporary test code was removed afterward.
 
 **Implementation:** Added worksheet existence, empty-data, and required-column checks to Overview, Event Champions, and Top Improved. No Analyzer changes were required.
+
+## Phase 5G — Reflection
+
+### 1. How did you ensure each download belongs to the correct pipeline run?
+
+Each processing run creates a unique output directory. Session state stores the current run directory and the report paths returned by successful pipeline stages. Before reading a report, `get_report_bytes()` verifies that its path is inside the current run directory.
+
+### 2. Why did you download the original generated workbook instead of reconstructing it from a DataFrame?
+
+Downloading the original workbook preserves all worksheets, columns, formatting, and data. Reconstructing reports would introduce unnecessary processing and could result in missing information.
+
+### 3. What happens when a report file is deleted after processing?
+
+On the next Streamlit refresh, the application detects the missing file, displays a warning, and removes its download button. Other available reports remain accessible.
+
+### 4. How did you prevent a failed run from offering stale downloads?
+
+Previous report paths are cleared whenever uploaded files change or a new processing run begins. Report paths are stored only after their corresponding pipeline stage succeeds. Therefore, a failed stage cannot offer reports from a previous run.
+
+### 5. Which design decisions did you make independently?
+
+I used AI guidance for the download architecture and implementation, while taking responsibility for testing and verifying the results. I investigated unexpected behavior during the missing-file test and verified that the application referenced the correct run directory. I also checked that repeated downloads preserved the original workbook contents without rerunning the pipeline. This helped me understand the importance of file management, session state, and reliable error handling.

@@ -1220,3 +1220,34 @@ The implementation was checked using valid, invalid, mixed, and multi-swimmer da
 Ten manual test scenarios were completed. The existing automated regression suite passed all 63 tests.
 
 Coach Summary validates worksheet existence, nonempty data, and required columns before displaying each section. Invalid sections show Streamlit error or warning messages without preventing valid sections from displaying.
+## Phase 5G — Downloadable Reports Design
+
+### Objective
+
+Allow coaches to download original Excel reports directly from Streamlit.
+
+### Architecture
+
+- Each successful pipeline stage stores its generated report paths in `st.session_state["report_files"]`.
+- The current run directory is stored in `st.session_state["run_folder"]`.
+- Reports are grouped into Standardizer, Validator, and Analyzer sections.
+- Download buttons read the original generated workbooks rather than reconstructing them from DataFrames.
+
+### Session State
+
+Report paths are cleared when uploaded files change or a new processing run begins. Dashboard selections do not clear report paths or rerun the pipeline.
+
+### Security and Error Handling
+
+The `get_report_bytes()` function in `report_utils.py` verifies that each report:
+
+- Belongs to the current run directory.
+- Has an `.xlsx` extension.
+- Exists and contains data.
+- Can be read successfully.
+
+Missing or unreadable files produce warning messages instead of crashing the application.
+
+### Partial Pipeline Completion
+
+Standardizer and Validator reports remain available when analysis cannot proceed. Analyzer downloads are available only after successful analysis.

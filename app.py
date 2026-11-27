@@ -15,6 +15,7 @@ import streamlit as st
 from standardizer import standardize_files
 from validator import validate_file
 from analyzer import analyze_results, create_swimmer_progress_chart
+from report_utils import get_report_bytes
 
 
 SUPPORTED_EXTENSIONS = {".csv", ".xlsx"}
@@ -534,14 +535,11 @@ def display_validation_report(validation_report):
             "The validation report was created, "
             f"but could not be displayed: {error}"
         )
-
 # --------------------------------------------------
 # Streamlit UI
 # --------------------------------------------------
 
-st.title(
-    "Swim Data Pipeline – Phase 5F"
-)
+st.title("Swim Data Pipeline – Phase 5G")
 
 st.write(
     "Upload CSV or Excel swim files, review the selected files, "
@@ -570,6 +568,8 @@ if st.session_state.get("uploaded_signature") != uploaded_signature:
     st.session_state.pop("swimmer_summary", None)
     st.session_state.pop("event_rankings", None)
     st.session_state.pop("coach_summary", None)
+    st.session_state.pop("report_files", None)
+    st.session_state.pop("run_folder", None)
 
 if not uploaded_files:
 
@@ -597,13 +597,15 @@ else:
 
     if st.button(
         "Run Standardizer, Validator, and Analyzer",
-        type="primary",
+        type = "primary",
     ):
         st.session_state.pop("valid_records", None)
         st.session_state.pop("swimmer_summary", None)
         st.session_state.pop("event_rankings", None)
         st.session_state.pop("coach_summary", None)
+        st.session_state["report_files"] = {}
         run_folder = RUNS_OUTPUT_FOLDER / uuid4().hex
+        st.session_state["run_folder"] = str(run_folder.resolve())
         with tempfile.TemporaryDirectory() as temp_dir:
 
             # Step 1:
@@ -636,6 +638,11 @@ else:
                     standardizer_result
                 )
                 if standardizer_result["success"]:
+                    st.session_state["report_files"]["standardizer"] = {
+                    "standardized_file": standardizer_result["files"]["standardized_file"],
+                    "warning_file": standardizer_result["files"]["warning_file"],
+                    "audit_file": standardizer_result["files"]["audit_file"],
+                    }
                     audit_file = standardizer_result["files"]["audit_file"]
 
                     validator_result = validate_file(
@@ -645,6 +652,12 @@ else:
                     display_validator_result(
                         validator_result
                     )
+                    if validator_result["success"]:
+                        st.session_state["report_files"]["validator"] = {
+                            "valid_file": validator_result["files"]["valid_file"],
+                            "invalid_file": validator_result["files"]["invalid_file"],
+                            "validation_report": validator_result["files"]["validation_report"],
+                        }       
                     if (
                         validator_result["success"]
                         and validator_result["stats"]["valid_rows"] > 0
@@ -658,6 +671,9 @@ else:
                         )
 
                         if analyzer_result["success"]:
+                            st.session_state["report_files"]["analyzer"] = dict(
+                                analyzer_result["files"]
+                            )
                             st.success(analyzer_result["message"])
                             st.write(
                                 "Analyzer Statistics:",
@@ -907,7 +923,64 @@ if "coach_summary" in st.session_state:
             use_container_width=True,
             hide_index=True,
         )
+# Phase 5G — Downloadable Reports
+
+REPORT_LABELS = {
+    "standardizer": {
+        "standardized_file": "Standardized Data",
+        "warning_file": "Standardization Warnings",
+        "audit_file": "Audit Report",
+    },
+    "validator": {
+        "valid_file": "Valid Records",
+        "invalid_file": "Invalid Records",
+        "validation_report": "Validation Report",
+    },
+    "analyzer": {
+        "swimmer_summary": "Swimmer Summary",
+        "event_rankings": "Event Rankings",
+        "coach_summary": "Coach Summary",
+    },
+}
+
+report_files = st.session_state.get("report_files", {})
+
+if report_files:
+    st.subheader("Download Reports")
+
+    for stage, reports in REPORT_LABELS.items():
+
+        if stage not in report_files:
+            continue
+
+        st.markdown(f"**{stage.title()} Reports**")
+
+        for report_key, report_label in reports.items():
+
+            file_path = report_files[stage].get(report_key)
+
+            try:
+                report_bytes = get_report_bytes(
+                    file_path,
+                    st.session_state.get("run_folder"),
+                )
+
+                st.download_button(
+                    label=f"Download {report_label}",
+                    data=report_bytes,
+                    file_name=Path(file_path).name,
+                    mime=(
+                        "application/vnd.openxmlformats-officedocument."
+                        "spreadsheetml.sheet"
+                    ),
+                    key=f"download_{stage}_{report_key}",
+                )
+
+            except (OSError, ValueError, TypeError) as error:
+                st.warning(
+                    f"{report_label} is unavailable: {error}"
+                )
 st.caption(
-    "Phase 5F: Upload → Standardizer → Validator → "
-    "Analyzer → Swimmer Dashboard → Coach Summary."
+    "Phase 5G: Upload → Standardizer → Validator → "
+    "Analyzer → Interactive Dashboards → Downloadable Reports."
 )
