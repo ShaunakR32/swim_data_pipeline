@@ -2,7 +2,7 @@ from pathlib import Path
 def get_report_bytes(file_path, run_folder):
     if not file_path or not run_folder:
         raise ValueError("Report path is unavailable.")
-
+ 
     report = Path(file_path).resolve()
     run_root = Path(run_folder).resolve()
 

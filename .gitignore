@@ -21,3 +21,21 @@ outputs/logs/*
 !outputs/logs/.gitkeep
 # Generated pipeline results
 outputs/
+
+# Virtual environments
+.venv/
+venv/
+
+# Testing cache
+.pytest_cache/
+
+# Environment variables and credentials
+.env
+.env.*
+!.env.example
+
+# Streamlit secrets
+.streamlit/secrets.toml
+
+# Temporary Excel files
+~$*.xlsx

@@ -1170,3 +1170,31 @@ Event Rankings, Event Champions, and Top Improved values matched the Excel outpu
 Event Rankings and Coach Summary are working, the existing automated tests pass, and the dashboard results match the Analyzer reports.
 
 The phase is ready for revision feedback, with the remaining limitations documented.
+
+## Phase 5H — Code Quality and Maintainability
+
+### Improvements Completed
+
+- Updated `.gitignore` to exclude virtual environments, testing caches, credentials, and temporary Excel files.
+- Centralized supported file extensions and run-directory configuration in `configs.py`.
+- Created `clear_pipeline_state()` to eliminate repeated session-state clearing logic.
+- Added independent error handling when loading Analyzer reports into session state.
+- Improved error messages for malformed uploads.
+- Removed development phase numbers from the application interface.
+- Corrected outdated comments describing output locations.
+
+### Code Quality Assessment
+
+- Preserved separation between frontend and backend modules.
+- Retained the command-line interface and its logging utilities.
+- Reduced unnecessary duplication without restructuring the application.
+- Improved path portability and error handling.
+- Checked for unused imports and local variables using Ruff.
+
+### Verification
+
+Command: `python -m ruff check . --select F401,F841`
+
+Result: All checks passed.
+
+The existing backend architecture and processing rules remain unchanged. No unrelated features were introduced.

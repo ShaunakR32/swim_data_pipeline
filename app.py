@@ -16,10 +16,11 @@ from standardizer import standardize_files
 from validator import validate_file
 from analyzer import analyze_results, create_swimmer_progress_chart
 from report_utils import get_report_bytes
+from configs import (
+    SUPPORTED_FILE_EXTENSIONS,
+    RUNS_OUTPUT_FOLDER,
+)
 
-
-SUPPORTED_EXTENSIONS = {".csv", ".xlsx"}
-RUNS_OUTPUT_FOLDER = Path("outputs/runs")
 
 # --------------------------------------------------
 # Phase 5B staging functions
@@ -59,28 +60,26 @@ def make_unique_filename(filename, used_names):
 
 
 def check_staged_file(file_path):
+    """Check whether a staged upload is nonempty and readable."""
+
     if file_path.stat().st_size == 0:
+        raise ValueError("The uploaded file is empty.")
+
+    try:
+        if file_path.suffix.lower() == ".csv":
+            pd.read_csv(file_path, nrows=5)
+
+        elif file_path.suffix.lower() == ".xlsx":
+            pd.read_excel(file_path, nrows=5)
+
+        else:
+            raise ValueError("Unsupported file type.")
+
+    except Exception as error:
         raise ValueError(
-            "The uploaded file is empty."
-        )
-
-    if file_path.suffix.lower() == ".csv":
-        pd.read_csv(
-            file_path,
-            nrows=5,
-        )
-
-    elif file_path.suffix.lower() == ".xlsx":
-        pd.read_excel(
-            file_path,
-            nrows=5,
-        )
-
-    else:
-        raise ValueError(
-            "Unsupported file type."
-        )
-
+            "The uploaded file could not be read. "
+            "Check that it is a valid CSV or Excel file."
+        ) from error
 
 def stage_uploaded_files(uploaded_files, temp_dir):
     result = {
@@ -100,7 +99,7 @@ def stage_uploaded_files(uploaded_files, temp_dir):
             original_name
         ).suffix.lower()
 
-        if suffix not in SUPPORTED_EXTENSIONS:
+        if suffix not in SUPPORTED_FILE_EXTENSIONS:
             result["errors"].append(
                 f"{original_name}: "
                 "unsupported file type."
@@ -535,11 +534,27 @@ def display_validation_report(validation_report):
             "The validation report was created, "
             f"but could not be displayed: {error}"
         )
+
+
+def clear_pipeline_state():
+    """Remove results and report paths from the previous run."""
+    keys = [
+        "valid_records",
+        "swimmer_summary",
+        "event_rankings",
+        "coach_summary",
+        "report_files",
+        "run_folder",
+    ]
+
+    for key in keys:
+        st.session_state.pop(key, None)
+        
 # --------------------------------------------------
 # Streamlit UI
 # --------------------------------------------------
 
-st.title("Swim Data Pipeline – Phase 5G")
+st.title("Swim Data Pipeline")
 
 st.write(
     "Upload CSV or Excel swim files, review the selected files, "
@@ -564,12 +579,7 @@ uploaded_signature = tuple(
 
 if st.session_state.get("uploaded_signature") != uploaded_signature:
     st.session_state["uploaded_signature"] = uploaded_signature
-    st.session_state.pop("valid_records", None)
-    st.session_state.pop("swimmer_summary", None)
-    st.session_state.pop("event_rankings", None)
-    st.session_state.pop("coach_summary", None)
-    st.session_state.pop("report_files", None)
-    st.session_state.pop("run_folder", None)
+    clear_pipeline_state()
 
 if not uploaded_files:
 
@@ -599,10 +609,7 @@ else:
         "Run Standardizer, Validator, and Analyzer",
         type = "primary",
     ):
-        st.session_state.pop("valid_records", None)
-        st.session_state.pop("swimmer_summary", None)
-        st.session_state.pop("event_rankings", None)
-        st.session_state.pop("coach_summary", None)
+        clear_pipeline_state()
         st.session_state["report_files"] = {}
         run_folder = RUNS_OUTPUT_FOLDER / uuid4().hex
         st.session_state["run_folder"] = str(run_folder.resolve())
@@ -632,8 +639,8 @@ else:
                     run_folder / "standardized",
                     )
 
-                # The Standardizer outputs are written to
-                # outputs/standardized, not temp_dir.
+                # Standardizer reports are saved in the current
+                # run directory, outside temporary upload storage.
                 display_standardizer_result(
                     standardizer_result
                 )
@@ -680,18 +687,35 @@ else:
                                 analyzer_result["stats"],
                             )
 
-                            st.session_state["swimmer_summary"] = pd.read_excel(
-                                analyzer_result["files"]["swimmer_summary"]
-                            )
-                            st.session_state["valid_records"] = pd.read_excel(
-                                valid_file
-                            )
-                            st.session_state["event_rankings"] = pd.read_excel(analyzer_result["files"]["event_rankings"])
-                            st.session_state["coach_summary"] = pd.read_excel(
-                                analyzer_result["files"]["coach_summary"],
-                                sheet_name=None
-                            )
-                        else:
+                            try:
+                                st.session_state["swimmer_summary"] = pd.read_excel(
+                                    analyzer_result["files"]["swimmer_summary"]
+                                )
+                            except Exception:
+                                st.error("Swimmer Summary could not be loaded.")
+
+                            try:
+                                st.session_state["valid_records"] = pd.read_excel(
+                                    valid_file
+                                )
+                            except Exception:
+                                st.error("Valid records could not be loaded.")
+
+                            try:
+                                st.session_state["event_rankings"] = pd.read_excel(
+                                    analyzer_result["files"]["event_rankings"]
+                                )
+                            except Exception:
+                                st.error("Event Rankings could not be loaded.")
+
+                            try:
+                                st.session_state["coach_summary"] = pd.read_excel(
+                                    analyzer_result["files"]["coach_summary"],
+                                    sheet_name=None,
+                                )
+                            except Exception:
+                                st.error("Coach Summary could not be loaded.")
+                        else:   
                             st.error(analyzer_result["message"])
                     
             else:
@@ -981,6 +1005,6 @@ if report_files:
                     f"{report_label} is unavailable: {error}"
                 )
 st.caption(
-    "Phase 5G: Upload → Standardizer → Validator → "
-    "Analyzer → Interactive Dashboards → Downloadable Reports."
+    "Upload → Standardize → Validate → Analyze → "
+    "Interactive Dashboards → Downloadable Reports."
 )

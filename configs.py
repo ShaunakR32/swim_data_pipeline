@@ -10,6 +10,7 @@ BASE_DIR = Path(__file__).resolve().parent
 INPUT_FOLDER = BASE_DIR / "inputs" / "coach_files"
 
 OUTPUT_FOLDER = BASE_DIR / "outputs"
+RUNS_OUTPUT_FOLDER = OUTPUT_FOLDER / "runs"
 STANDARDIZED_OUTPUT_FOLDER = OUTPUT_FOLDER / "standardized"
 VALIDATION_OUTPUT_FOLDER = OUTPUT_FOLDER / "validation"
 ANALYSIS_OUTPUT_FOLDER = OUTPUT_FOLDER / "analysis"

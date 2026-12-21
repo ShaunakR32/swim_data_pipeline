@@ -349,3 +349,55 @@ Previous report paths are cleared whenever uploaded files change or a new proces
 ### 5. Which design decisions did you make independently?
 
 I used AI guidance for the download architecture and implementation, while taking responsibility for testing and verifying the results. I investigated unexpected behavior during the missing-file test and verified that the application referenced the correct run directory. I also checked that repeated downloads preserved the original workbook contents without rerunning the pipeline. This helped me understand the importance of file management, session state, and reliable error handling.
+
+### Phase 5G — Screenshot Evidence
+
+#### 1. Download Reports
+
+All nine download buttons are available following successful pipeline execution.
+
+![Download Reports](screenshots/13_download_buttons.png)
+
+#### 2. Original Excel Workbook
+
+The downloaded Coach Summary retains all three worksheets and correct summary values.
+
+![Downloaded Workbook](screenshots/14_downloaded_workbook.png)
+
+#### 3. Repeated Downloads
+
+Multiple downloads of the same report complete successfully.
+
+![Repeated Downloads](screenshots/15_repeated_downloads.png)
+
+#### 4. Dataset Replacement
+
+Previous dashboards and download options are cleared when a different dataset is uploaded.
+
+![Dataset Replacement](screenshots/16_dataset_replacement.png)
+
+#### 5. Partial Validation
+
+The pipeline correctly identifies one valid record and one invalid record.
+
+![Partial Validation](screenshots/17_partial_validation.png)
+
+#### 6. All-Invalid Dataset
+
+Standardizer and Validator downloads remain available when analysis cannot proceed.
+
+![All-Invalid Downloads](screenshots/18_all_invalid_downloads.png)
+
+#### 7. Missing Report File
+
+The missing Coach Summary workbook produces a warning while other downloads remain available.
+
+![Missing Report](screenshots/19_missing_report.png)
+
+#### 8. Automated Regression Testing
+
+All 70 automated tests passed in 4.99 seconds during final verification.
+
+![Automated Tests](screenshots/20_automated_tests.png)
+
+**Final Status: PASS — Ready for review.**
