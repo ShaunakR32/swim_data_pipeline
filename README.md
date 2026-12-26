@@ -1,548 +1,496 @@
 # Swim Data Pipeline
 
-A Python-based data processing and analysis system for standardizing, validating, and analyzing swim performance data submitted by coaches.
+Coaches often get meet results in several spreadsheets. One file might list a swim as `200 Butterfly` in `1:54.04`. Another might record it as `200 Fly` in `114.04` seconds. The Swim Data Pipeline puts those records into the same format, flags rows that need correction, and uses the valid swims to show progress and event rankings.
 
-The project is designed as a multi-stage pipeline so that raw coach data is cleaned and checked before it reaches the analysis stage.
+Upload CSV or Excel files through Streamlit, inspect rejected records by source file and row, and download the original Excel reports. To try it locally, follow the [installation steps](#installation) and run the [synthetic example](#example-dataset).
 
----
+## Application Interface
 
-## Overview
+### File Upload
 
-Coaches may submit swim data using different CSV or Excel formats. The Swim Data Pipeline converts those files into a consistent structure, validates the records, separates valid and invalid data, and generates performance reports and charts.
+Choose one or more CSV and Excel files, then click **Run Standardizer, Validator, and Analyzer**. The example below uses two synthetic files.
 
-The pipeline follows this flow:
-
-```text
-Raw Coach Files
-       ↓
-STANDARDIZER
-       ↓
-Standardized Data + Audit File
-       ↓
-VALIDATOR
-       ↓
- ┌───────────────┐
- ↓               ↓
-Valid Records   Invalid Records
- ↓               ↓
-ANALYZER        Human Review
- ↓
-Reports + Charts
-```
-
-Invalid records are never automatically corrected and sent to the Analyzer. They must be reviewed, corrected in the original coach data, and processed through the pipeline again.
-
----
-
-## Main Features
-
-### Data Standardization
-
-The Standardizer:
-
-- Reads `.csv` and `.xlsx` coach files
-- Maps supported alternate column names to a standard schema
-- Cleans text fields
-- Converts ages to whole numbers
-- Converts swim times to seconds
-- Converts dates to a consistent format
-- Normalizes supported event-name variations
-- Preserves source file and original row information in an audit file
-- Records standardization warnings
+![Application Upload Interface](screenshots/readme_upload.png)
 
 ### Data Validation
 
-The Validator checks:
+The application displays validation statistics, valid and invalid records, and explanations for rejected records.
 
-- Required fields
-- Swimmer age
-- Swim event
-- Meet date
-- Swim time
-- Duplicate records
+A coach can correct a rejected swim in the original spreadsheet and upload it again. Only valid records reach the Analyzer.
 
-Records are separated into valid and invalid datasets.
+![Validation Results](screenshots/readme_validation.png)
 
-A validation report explains why invalid records were rejected and preserves information that can be used to trace them back to their original source.
+### Swimmer Performance Dashboard
 
-### Swim Performance Analysis
+Users can select individual swimmers and events to explore performance statistics and historical trends.
 
-Only valid records are passed to the Analyzer.
+Available metrics include:
 
-The Analyzer produces:
-
-- Swimmer performance summaries
-- Event rankings
-- Coach summary workbook
-- Swimmer progress chart
-- Best-times-by-event chart
-
-Analysis includes statistics such as:
-
-- First time
-- Latest time
-- Best time
+- First and latest recorded times
+- Best and worst times
 - Average time
-- Number of swims
-- Improvement to best
-- Improvement to latest
-- Improvement percentage
-- Event rankings
+- Total recorded swims
+- Performance improvement
 
-### Logging
+The progress chart uses an inverted vertical axis so that faster performances appear higher on the chart.
 
-The application creates timestamped log files containing information such as:
+![Swimmer Performance Dashboard](screenshots/readme_progress.png)
 
-- Pipeline start and completion
-- Stage start and completion
-- Files and rows processed
-- Important warnings
-- Errors
-- Pipeline failures
+### Event Rankings and Coach Summary
 
----
+The application generates event-specific rankings, identifies event champions, and summarizes swimmer improvement.
 
-## Project Structure
+![Event Rankings and Coach Summary](screenshots/readme_coach_summary.png)
 
-```text
-swim_data_pipeline/
-│
-├── main.py
-├── configs.py
-├── standardizer.py
-├── validator.py
-├── analyzer.py
-├── utils.py
-├── logger_setup.py
-│
-├── PHASE4_DESIGN.md
-├── TEST_RESULTS.md
-├── README.md
-├── requirements.txt
-├── .gitignore
-│
-├── inputs/
-│   └── coach_files/
-│
-├── outputs/
-│   ├── standardized/
-│   ├── validation/
-│   ├── analysis/
-│   ├── charts/
-│   └── logs/
-│
-└── tests/
-    ├── test_inputs/
-    └── expected_outputs/
+### Downloadable Reports
+
+Users can download nine Excel reports generated across the standardization, validation, and analysis stages of a successful run.
+
+![Downloadable Reports](screenshots/readme_downloads.png)
+
+## System Architecture
+
+The project separates the user interface from the data processing backend.
+
+```mermaid
+flowchart TD
+    A[CSV and Excel Files] --> B[Streamlit Interface]
+    B --> C[Temporary File Staging]
+    C --> D[Standardizer]
+    D --> E[Audit workbook with source file and row]
+    E --> F[Validator]
+    F --> G[Valid Records]
+    F --> H[Invalid Records]
+    H --> I[Human Review and Correction]
+    I --> A
+    G -->|At least one valid row| J[Analyzer]
+    J --> K[Performance Reports and Charts]
+    K --> L[Interactive Dashboards]
+    G -->|Dated swims| L
+    D --> M[Downloadable Reports]
+    F --> M
+    J --> M
 ```
 
----
+Each processing stage has a distinct responsibility and returns structured results to the application.
 
-## Module Responsibilities
+The Streamlit interface manages file uploads, pipeline execution, session state, dashboard interactions, and report downloads.
 
-### `main.py`
+The backend modules can also be accessed through the original command-line interface.
 
-Controls the application and connects the complete pipeline.
+## Technology Stack
 
-It:
+| Technology | Purpose |
+|---|---|
+| Python | Core application and processing logic |
+| Pandas | Data manipulation and spreadsheet processing |
+| Streamlit | Interactive web application |
+| Matplotlib | Performance visualization |
+| OpenPyXL | Excel workbook processing |
+| pytest | Automated testing |
+| Git and GitHub | Version control |
 
-- Displays the application menu
-- Starts individual pipeline stages
-- Passes output paths directly between stages
-- Enforces pipeline stop conditions
-- Displays results
-- Records application activity through the logger
+Testing used Python 3.11.4 on Windows.
 
-### `configs.py`
+## Installation
 
-Stores project-wide configuration and constants, including:
-
-- Project directories
-- Input and output folders
-- Required columns
-- Valid swim events
-- Supported file extensions
-- Age limits
-- Swim-time limits
-- Duplicate detection fields
-- Standard output filenames
-
-### `standardizer.py`
-
-Reads raw coach files and converts them into the standard project schema.
-
-It creates:
-
-```text
-standardized_swim_data.xlsx
-standardized_swim_data_audit.xlsx
-standardization_warnings.xlsx
-```
-
-### `validator.py`
-
-Validates standardized records and separates valid and invalid data.
-
-It creates:
-
-```text
-valid_swim_data.xlsx
-invalid_swim_data.xlsx
-validation_report.xlsx
-```
-
-### `analyzer.py`
-
-Analyzes validated swim records.
-
-It creates:
-
-```text
-swimmer_summary.xlsx
-event_rankings.xlsx
-coach_summary.xlsx
-swimmer_progress_chart.png
-event_best_times_chart.png
-```
-
-### `utils.py`
-
-Contains small reusable helper functions used by multiple modules.
-
-Examples include:
-
-- Creating required folders
-- Checking whether a file exists
-- Generating timestamps
-- Printing section headers
-
-### `logger_setup.py`
-
-Configures application logging and creates timestamped pipeline log files.
-
----
-
-## Requirements
-
-The project requires Python 3 and the following Python packages:
-
-```text
-pandas
-matplotlib
-openpyxl
-```
-
-Install the dependencies using:
+### 1. Clone the repository
 
 ```bash
-pip install -r requirements.txt
+git clone https://github.com/ShaunakR32/swim_data_pipeline.git
+cd swim_data_pipeline
 ```
 
----
+Repository access is required if the repository is private.
 
-## Preparing Input Data
+### 2. Create a virtual environment
 
-Place coach files inside:
-
-```text
-inputs/coach_files/
+```bash
+python -m venv .venv
 ```
 
-Supported file formats are:
+Activate the environment on Windows:
 
-```text
-.csv
-.xlsx
+```powershell
+.\.venv\Scripts\Activate.ps1
 ```
 
-The standardized project schema contains:
+On macOS or Linux:
 
-```text
-swimmer_name
-age
-team
-event
-meet_date
-time_seconds
-coach_name
+```bash
+source .venv/bin/activate
 ```
 
-The Standardizer also supports several alternate column names and converts them into this standard schema.
+### 3. Install dependencies
 
----
+```bash
+python -m pip install -r requirements.txt
+```
 
-## Running the Program
+### 4. Verify dependencies
 
-From the `swim_data_pipeline` directory, run:
+```bash
+python -m pip check
+```
+
+If Windows PowerShell blocks virtual environment activation, the environment can be used directly without changing system security settings:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+## Running the Application
+
+### Streamlit Interface
+
+From the project root, run:
+
+```bash
+python -m streamlit run app.py
+```
+
+If using the virtual environment directly on Windows:
+
+```powershell
+.\.venv\Scripts\python.exe -m streamlit run app.py
+```
+
+Open the local application URL displayed in the terminal.
+
+### Application Workflow
+
+1. Upload one or more CSV or Excel files.
+2. Review the selected files.
+3. Run the complete pipeline.
+4. Inspect standardization warnings and validation results.
+5. Explore swimmer performance and event rankings.
+6. Download the generated Excel reports.
+7. Correct rejected records in the original source files and reprocess them when necessary.
+
+### Command-Line Interface
+
+The original command-line interface remains available:
 
 ```bash
 python main.py
 ```
 
-The program displays:
+For command-line processing, place coach files inside:
 
 ```text
-==================================================
-              SWIM DATA PIPELINE
-==================================================
-
-1. Standardize coach files
-2. Validate standardized data
-3. Analyze validated data
-4. Run complete pipeline
-5. View output locations
-6. Exit
+inputs/coach_files/
 ```
 
-For normal use, select:
+The command-line interface supports individual processing stages and complete pipeline execution.
 
-```text
-4. Run complete pipeline
+## Input Data
+
+Supported file formats:
+
+- `.csv`
+- `.xlsx`
+
+The standard data schema contains the following fields:
+
+| Column | Description |
+|---|---|
+| swimmer_name | Swimmer identifier or name |
+| age | Swimmer age |
+| team | Team identifier or name |
+| event | Swimming event |
+| meet_date | Date of recorded performance |
+| time_seconds | Swim time in seconds |
+| coach_name | Coach identifier or name |
+
+Supported alternate column names are mapped to the standard schema during processing.
+
+### Example Input
+
+The following fictional records illustrate the standardized input structure:
+
+```csv
+swimmer_name,age,team,event,meet_date,time_seconds,coach_name
+Demo_Swimmer_A,19,Demo_Team,200 Fly,2026-06-01,118.5,Demo_Coach
+Demo_Swimmer_A,19,Demo_Team,200 Fly,2026-07-01,114.8,Demo_Coach
+Demo_Swimmer_A,19,Demo_Team,200 Fly,2026-08-01,110.2,Demo_Coach
+Demo_Swimmer_B,18,Demo_Team,200 Fly,2026-06-01,125.0,Demo_Coach
 ```
 
-This automatically runs:
+### Example Dataset
 
-```text
-Standardizer
-     ↓
-Validator
-     ↓
-Analyzer
-```
+Choose [inputs/phase5e_multi_swimmer_test.csv](inputs/phase5e_multi_swimmer_test.csv) in Streamlit, then click **Run Standardizer, Validator, and Analyzer**. This file contains seven fictional swims.
 
----
+Expected results when processing this dataset independently:
 
-## Pipeline Failure Rules
+| Metric | Expected Result |
+|---|---:|
+| Files processed | 1 |
+| Records processed | 7 |
+| Valid records | 7 |
+| Invalid records | 0 |
+| Unique swimmers | 2 |
+| Unique events | 2 |
+| Swimmer-event pairs | 4 |
 
-The application uses fail-fast behavior so unreliable data is not passed into later stages.
+Select **Alex_Carter** and **200 Fly**. The three times are 118.50, 114.80, and 110.20 seconds. The dashboard shows **8.30 seconds** of improvement from the first swim to the latest.
 
-### Standardizer Failure
+To test validation, upload that same CSV together with [inputs/invalid_age_decimal.xlsx](inputs/invalid_age_decimal.xlsx). The pipeline checks **8 records**, accepts **7**, and rejects **1**. The warning workbook shows the original age of `19.5` on row 2. The Standardizer leaves the age blank, so the validation report flags a missing age. Both messages refer to the same swim.
 
-```text
-Standardizer fails
-       ↓
-STOP
-       ↓
-Validator does not run
-Analyzer does not run
-```
+## Processing Stages
 
-### Validator Failure
+### Standardization
 
-```text
-Validator fails
-       ↓
-STOP
-       ↓
-Analyzer does not run
-```
+The Standardizer:
 
-### No Valid Records
+- Reads supported CSV and Excel files.
+- Maps alternate column names to a common schema.
+- Cleans text fields.
+- Converts valid ages into whole numbers.
+- Converts supported swim-time formats into seconds.
+- Normalizes supported date and event formats.
+- Records standardization warnings.
+- Preserves source filenames and original row numbers in an audit file.
 
-```text
-Validator succeeds
-       ↓
-valid_rows = 0
-       ↓
-STOP
-       ↓
-Analyzer does not run
-```
+Values that cannot be reliably converted are not replaced with guessed values.
 
-### Analyzer Failure
+### Validation
 
-If the Analyzer fails:
+The Validator checks:
 
-- Standardizer outputs are preserved
-- Validator outputs are preserved
-- The analysis failure is reported and logged
+- Required fields
+- Swimmer ages
+- Supported swim events
+- Meet dates
+- Swim-time limits
+- Duplicate records
 
----
+Records are separated into valid and invalid datasets.
 
-## Human Review Process
+The validation report explains rejected records and provides source information to support manual correction.
 
-Invalid records are never automatically corrected or passed to the Analyzer.
+### Analysis
 
-The intended process is:
+Only valid records are passed to the Analyzer.
 
-```text
-Validator identifies invalid record
-              ↓
-Validation report explains problem
-              ↓
-User reviews original coach file
-              ↓
-User corrects original data
-              ↓
-Pipeline is run again
-```
+The Analyzer generates:
 
-This prevents the application from guessing what incorrect data was supposed to contain.
+- Swimmer performance summaries
+- Event-specific rankings
+- Coach summary workbooks
+- Swimmer progress charts
+- Best-times-by-event charts
 
----
+Performance calculations include first, latest, best, worst, and average times, swim counts, improvement to best, improvement to latest, and improvement percentage.
 
-## Output Files
+Improvement percentage measures the reduction from the first recorded time to the best recorded time relative to the first recorded time.
 
-### Standardization Outputs
+The dashboard shows improvement in seconds from the first swim to the latest. That value can differ from the improvement to the best swim if the swimmer slowed down at the most recent meet.
 
-Located in:
+The Analyzer ranks each swimmer's best time within an event. Tied times share a rank, and the next distinct time takes the next rank (1, 1, 2).
 
-```text
-outputs/standardized/
-```
+## Project Structure
 
-Files:
+| Location | Contents |
+|---|---|
+| Project root | Python modules, `requirements.txt`, README, design notes, and test results |
+| `inputs/` | Synthetic examples for the web app |
+| `inputs/coach_files/` | Input folder for the command-line workflow. Create it if absent. |
+| `outputs/runs/` | Streamlit results, grouped by run and created during processing |
+| `screenshots/` | Images linked from this README and the test results |
+| `tests/` | Automated tests, including the backend integration test |
 
-```text
-standardized_swim_data.xlsx
-standardized_swim_data_audit.xlsx
-standardization_warnings.xlsx
-```
+## Module Responsibilities
 
-### Validation Outputs
+| Module | Responsibility |
+|---|---|
+| `app.py` | Streamlit interface, upload staging, pipeline execution, session state, dashboards, and downloads |
+| `main.py` | Command-line interface and backend pipeline coordination |
+| `configs.py` | Shared configuration, paths, validation limits, supported formats, and output filenames |
+| `standardizer.py` | Input normalization, schema conversion, warnings, and audit records |
+| `validator.py` | Data-quality checks, duplicate detection, and record separation |
+| `analyzer.py` | Performance calculations, rankings, reports, and chart generation |
+| `report_utils.py` | Report path validation and safe retrieval of downloadable report bytes |
+| `utils.py` | Shared filesystem and application helper functions |
+| `logger_setup.py` | Timestamped logging for command-line pipeline execution |
 
-Located in:
+## Generated Reports
 
-```text
-outputs/validation/
-```
+### Standardization Reports
 
-Files:
+| File | Purpose |
+|---|---|
+| `standardized_swim_data.xlsx` | Standardized input records |
+| `standardized_swim_data_audit.xlsx` | Records with source provenance |
+| `standardization_warnings.xlsx` | Data conversion and standardization warnings |
 
-```text
-valid_swim_data.xlsx
-invalid_swim_data.xlsx
-validation_report.xlsx
-```
+### Validation Reports
 
-### Analysis Outputs
+| File | Purpose |
+|---|---|
+| `valid_swim_data.xlsx` | Records that passed validation |
+| `invalid_swim_data.xlsx` | Rejected records |
+| `validation_report.xlsx` | Explanations and source information for validation failures |
 
-Located in:
+### Analysis Reports
 
-```text
-outputs/analysis/
-```
+| File | Purpose |
+|---|---|
+| `swimmer_summary.xlsx` | Individual swimmer and event statistics |
+| `event_rankings.xlsx` | Event-specific performance rankings |
+| `coach_summary.xlsx` | Overall statistics, event champions, and improvement rankings |
 
-Files:
+The Coach Summary workbook contains three worksheets:
 
-```text
-swimmer_summary.xlsx
-event_rankings.xlsx
-coach_summary.xlsx
-```
+- Overview
+- Event Champions
+- Top Improved
 
-### Charts
+The Analyzer also generates PNG performance charts.
 
-Located in:
+## Output Management
 
-```text
-outputs/charts/
-```
+Each Streamlit run uses a fresh `outputs/runs/<run_id>/` folder. The stages write to `standardized/`, `validation/`, `analysis/`, and `charts/` inside it. A second run can write another `coach_summary.xlsx` without overwriting the first one.
 
-Files:
+The command-line interface uses its configured standard output directories and timestamped log files.
 
-```text
-swimmer_progress_chart.png
-event_best_times_chart.png
-```
+Generated reports are excluded from version control.
 
-### Logs
+## Pipeline Failure Handling
 
-Located in:
+The application uses fail-fast behavior to prevent unreliable data from reaching downstream processing stages.
 
-```text
-outputs/logs/
-```
+| Condition | Application Behavior |
+|---|---|
+| Individual upload cannot be staged | Reports the failure and continues with successfully staged files |
+| All uploads fail staging | Stops processing |
+| Standardizer fails | Validator and Analyzer do not run |
+| Validator fails | Analyzer does not run |
+| No valid records remain | Analyzer is skipped |
+| Analyzer fails | Completed standardization and validation reports remain available |
+| Report file is removed or cannot be read | On the next rerun, Streamlit shows a warning for that download and keeps working downloads available |
 
-Log files use timestamped names such as:
+Invalid records require human review and correction before being processed again.
 
-```text
-pipeline_2026-08-20_201421.log
-```
+## Engineering Design Decisions
 
----
+### Separation of Responsibilities
 
-## Testing
+Standardization, validation, and analysis are implemented as independent modules.
 
-Phase 4 was tested using 14 individual test cases covering valid input, invalid input, malformed data, missing values, alternate column names, unsupported files, and pipeline failure behavior.
+This reduces coupling between processing stages and allows backend logic to be tested independently of the Streamlit interface.
 
-Final individual test result:
+### Structured Stage Results
 
-```text
-Tests:  14
-Passed: 14
-Failed: 0
-```
+Processing stages return structured dictionaries rather than relying exclusively on printed output.
 
-A combined multi-file stress test was also completed successfully.
-
-The test suite covers:
-
-- Valid CSV files
-- Valid Excel files
-- Alternate column names
-- Blank required fields
-- Invalid ages
-- Out-of-range ages
-- Invalid dates
-- Invalid swim times
-- Missing required columns
-- Empty files
-- Unsupported file types
-- Event-name normalization
-- Malformed/edge-case data
-- Pipeline stop conditions
-
-See `TEST_RESULTS.md` for detailed results.
-
----
-
-## Design Principles
-
-The project separates Standardization, Validation, and Analysis because each stage has a different responsibility.
-
-```text
-Standardizer = Convert and organize data
-Validator    = Decide whether data is valid
-Analyzer     = Analyze trusted data
-```
-
-Stages return structured result dictionaries instead of relying only on printed output.
-
-The general result structure is:
+A general result structure is:
 
 ```python
 {
     "success": True,
     "message": "...",
     "files": {
-        ...
+        # Generated output paths
     },
     "stats": {
-        ...
+        # Processing statistics
     }
 }
 ```
 
-This allows `main.py` to determine whether the next pipeline stage should run and to pass file paths directly between modules.
+This allows the application to evaluate stage success, pass output paths directly between modules, and display meaningful processing results.
 
----
+### Data Provenance
 
-## Current Status
+The Validator reads the audit workbook, which keeps `source_file` and `row_number`. If two uploads have the same name, the staging step gives the second file a suffix such as `_2`. The audit file uses that staged name. The **Prepared files** list shows which upload it came from.
 
-Phase 4 implementation is complete.
+### Run Isolation
 
-Completed components include:
+Unique output directories separate generated files between Streamlit processing runs.
 
-- Modular pipeline architecture
-- Standardization
-- Validation
-- Human-review workflow
-- Swim performance analysis
-- Charts and reports
-- Application logging
-- Main menu and complete pipeline execution
-- Fail-fast behavior
-- Individual and combined testing
-- Design documentation
-- Test documentation
+Report retrieval checks that requested files belong to the current run directory before making them available for download.
+
+### Session State Management
+
+Streamlit session state preserves processing results during dashboard interactions.
+
+Changing a swimmer or event selection does not require the entire backend pipeline to execute again.
+
+Replacing the uploaded dataset clears previous processing results to reduce the risk of displaying stale data.
+
+### Human Review
+
+The application distinguishes data normalization from data correction.
+
+Recognizable formatting differences can be standardized automatically, but ambiguous or invalid values require manual review rather than guessed corrections.
+
+## Automated Testing
+
+Run the automated test suite from the project root:
+
+```bash
+python -m pytest -q
+```
+
+On Windows, the virtual environment can also be used directly:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+The test suite covers:
+
+- CSV and Excel processing
+- Alternate column names
+- Missing and invalid values
+- Event-name normalization
+- Duplicate detection
+- Pipeline failure handling
+- Performance calculations
+- Event rankings
+- Coach summary generation
+- Report retrieval and path restrictions
+- End-to-end backend integration
+
+A comprehensive integration test processes synthetic CSV and Excel files through the complete backend and verifies expected validation results, performance calculations, rankings, and report outputs.
+
+### Recorded Phase 5H results
+
+| Test Environment | Result |
+|---|---|
+| Original development environment | 71 passed |
+| Fresh repository clone and isolated environment | 71 passed |
+| Dependency conflict check | Passed |
+| Streamlit execution from fresh installation | Passed |
+| Sample dataset processing | Passed |
+| Report download verification | Passed |
+
+The fresh-environment test suite completed in 26.46 seconds using Python 3.11.4.
+
+The clean installation used a fresh clone and only the packages listed in `requirements.txt`. The [integration checks](PHASE5_TEST_RESULTS.md#integration-checks) include the automated test results and screenshots from manual checks in Streamlit and Excel.
+
+Detailed testing and design documentation:
+
+- [Phase 4 Test Results](TEST_RESULTS.md)
+- [Phase 4 Design](PHASE4_DESIGN.md)
+- [Phase 5 Design](PHASE5_DESIGN.md)
+- [Phase 5 Development Notes](PHASE5_NOTES.md)
+- [Phase 5 Test Results](PHASE5_TEST_RESULTS.md)
+
+## Data Privacy and File Handling
+
+The app removes the staged copies when the temporary directory closes. The original files stay on the coach's computer. Generated workbooks and charts remain on disk until someone deletes them, even after a session ends.
+
+Streamlit offers the workbooks returned by successful stages of the current run. The download helper checks that the resolved path stays within that run, the file has an `.xlsx` extension, and the file is readable and nonempty. It does not validate the structure of an Excel workbook.
+
+The example data and screenshots use fictional swimmers. Anyone with filesystem access to the output folders may be able to read other runs. The app has no user accounts or per-user permissions. Use synthetic data for demonstrations. A shared deployment would need access controls, protected storage and a retention policy.
+
+## Known Limitations
+
+- Input support is limited to CSV and XLSX files.
+- Swimmers are identified by name rather than a globally unique athlete identifier.
+- Identical swimmer names may cause records belonging to different individuals to be grouped together.
+- Pool course lengths are not independently distinguished in performance comparisons.
+- Validation rules use configured age ranges, event names, and swim-time limits.
+- Dependencies are not pinned to exact versions, so future package updates may affect compatibility.
+- The application has not been benchmarked for large-scale production workloads.
