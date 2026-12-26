@@ -311,23 +311,26 @@ This keeps the application responsive and makes the code easier to maintain.
 
 ### 1. How did you ensure each download belongs to the correct pipeline run?
 
-Each processing run creates a unique output directory. Session state stores the current run directory and the report paths returned by successful pipeline stages. Before reading a report, `get_report_bytes()` verifies that its path is inside the current run directory.
+Two runs can both produce `coach_summary.xlsx`. I save the paths each stage returns in session state. Before reading a file, `get_report_bytes()` checks that its resolved path is inside the current run folder.
 
 ### 2. Why did you download the original generated workbook instead of reconstructing it from a DataFrame?
 
-Downloading the original workbook preserves all worksheets, columns, formatting, and data. Reconstructing reports would introduce unnecessary processing and could result in missing information.
+The Coach Summary has three sheets. Exporting the Overview table alone would leave out Event Champions and Top Improved. Sending the original workbook bytes keeps all three sheets and their formatting.
 
 ### 3. What happens when a report file is deleted after processing?
 
-On the next Streamlit script rerun, the application detects the missing file, displays a warning, and removes its download button. Other available reports remain accessible.
+I thought this test had failed when I deleted `coach_summary.xlsx` and could still see the button. Switching from Alex to Jamie made Streamlit rerun the page. The app checked the file again, replaced the button with a warning and left the other downloads available.
 
 ### 4. How did you prevent a failed run from offering stale downloads?
 
-Previous report paths are cleared whenever uploaded files change or a new processing run begins. Report paths are stored only after their corresponding pipeline stage succeeds. Therefore, a failed stage cannot offer reports from a previous run.
+I clear the saved paths when the uploads change and when a new run starts. Each stage adds its reports only after it succeeds. If analysis fails, the earlier stages still have their own reports for that run.
 
 ### 5. Which design decisions did you make independently?
 
-I used AI guidance for the download architecture and implementation, while taking responsibility for testing and verifying the results. I investigated unexpected behavior during the missing-file test and verified that the application referenced the correct run directory. I also checked that repeated downloads preserved the original workbook contents without rerunning the pipeline. This helped me understand the importance of file management, session state, and reliable error handling.
+I grouped the downloads by stage in the same order as the results on the page. When testing an edge case where every row failed validation, the pipeline still generated six workbooks—grouping them by stage made it easy to go straight to the Validator Reports to inspect the rejected rows and failure reasons.
+
+I used AI to help implement the run-scoped download tracking and polish the documentation, then reviewed the implementation, verified the behavior in Streamlit, and inspected the downloaded workbooks in Excel.
+
 
 ### Download checks
 

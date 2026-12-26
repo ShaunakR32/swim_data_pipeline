@@ -10,7 +10,6 @@ from uuid import uuid4
 
 import pandas as pd
 import streamlit as st
-# Statements below import the file functions to use here
 
 from standardizer import standardize_files
 from validator import validate_file
@@ -21,10 +20,6 @@ from configs import (
     RUNS_OUTPUT_FOLDER,
 )
 
-
-# --------------------------------------------------
-# Phase 5B staging functions
-# --------------------------------------------------
 
 def make_safe_filename(filename):
     original_name = Path(str(filename)).name
@@ -178,10 +173,6 @@ def stage_uploaded_files(uploaded_files, temp_dir):
 
     return result
 
-
-# --------------------------------------------------
-# Phase 5C display functions
-# --------------------------------------------------
 
 def display_staging_result(staging_result):
 
@@ -549,10 +540,7 @@ def clear_pipeline_state():
 
     for key in keys:
         st.session_state.pop(key, None)
-        
-# --------------------------------------------------
-# Streamlit UI
-# --------------------------------------------------
+
 
 st.title("Swim Data Pipeline")
 
@@ -611,13 +599,11 @@ else:
     ):
         clear_pipeline_state()
         st.session_state["report_files"] = {}
+        # Reports must outlive the temporary uploads.
         run_folder = RUNS_OUTPUT_FOLDER / uuid4().hex
         st.session_state["run_folder"] = str(run_folder.resolve())
         with tempfile.TemporaryDirectory() as temp_dir:
 
-            # Step 1:
-            # Convert Streamlit UploadedFile objects
-            # into temporary physical files.
             staging_result = stage_uploaded_files(
                 uploaded_files,
                 temp_dir,
@@ -627,20 +613,14 @@ else:
                 staging_result
             )
 
-            # Step 2:
-            # Only run the Standardizer if at least
-            # one file was successfully staged.
+            # A failed upload shouldn't block the files that passed staging.
             if staging_result["files"]:
 
-                # Important:
-                # This call occurs while temp_dir still exists.
                 standardizer_result = standardize_files(
                     temp_dir,
                     run_folder / "standardized",
                     )
 
-                # Standardizer reports are saved in the current
-                # run directory, outside temporary upload storage.
                 display_standardizer_result(
                     standardizer_result
                 )
@@ -947,7 +927,7 @@ if "coach_summary" in st.session_state:
             use_container_width=True,
             hide_index=True,
         )
-# Phase 5G — Downloadable Reports
+
 
 REPORT_LABELS = {
     "standardizer": {

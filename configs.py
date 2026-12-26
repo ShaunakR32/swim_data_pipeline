@@ -1,10 +1,6 @@
 from pathlib import Path
 
 
-# =========================
-# PROJECT PATHS
-# =========================
-
 BASE_DIR = Path(__file__).resolve().parent
 
 INPUT_FOLDER = BASE_DIR / "inputs" / "coach_files"
@@ -18,16 +14,8 @@ CHART_OUTPUT_FOLDER = OUTPUT_FOLDER / "charts"
 LOG_OUTPUT_FOLDER = OUTPUT_FOLDER / "logs"
 
 
-# =========================
-# SUPPORTED FILE TYPES
-# =========================
-
 SUPPORTED_FILE_EXTENSIONS = {".csv", ".xlsx"}
 
-
-# =========================
-# REQUIRED COLUMNS
-# =========================
 
 REQUIRED_COLUMNS = [
     "swimmer_name",
@@ -40,10 +28,7 @@ REQUIRED_COLUMNS = [
 ]
 
 
-# =========================
-# VALIDATION LIMITS
-# =========================
-
+# Age limits are inclusive. Swim times must fall strictly between the limits.
 MIN_AGE = 5
 MAX_AGE = 25
 
@@ -51,12 +36,6 @@ MIN_TIME_SECONDS = 0
 MAX_TIME_SECONDS = 2000
 
 
-# =========================
-# VALID EVENTS
-# =========================
-
-# Common individual swim events. Add or remove events if your project
-# later needs a different competition format.
 VALID_EVENTS = {
     "25 Free",
     "50 Free",
@@ -83,10 +62,6 @@ VALID_EVENTS = {
 }
 
 
-# =========================
-# DUPLICATE IDENTIFICATION
-# =========================
-
 DUPLICATE_COLUMNS = [
     "swimmer_name",
     "event",
@@ -95,27 +70,15 @@ DUPLICATE_COLUMNS = [
 ]
 
 
-# =========================
-# STANDARDIZER OUTPUT FILES
-# =========================
-
 STANDARDIZED_FILE_NAME = "standardized_swim_data.xlsx"
 AUDIT_FILE_NAME = "standardized_swim_data_audit.xlsx"
 STANDARDIZATION_WARNING_FILE_NAME = "standardization_warnings.xlsx"
 
 
-# =========================
-# VALIDATOR OUTPUT FILES
-# =========================
-
 VALID_FILE_NAME = "valid_swim_data.xlsx"
 INVALID_FILE_NAME = "invalid_swim_data.xlsx"
 VALIDATION_REPORT_FILE_NAME = "validation_report.xlsx"
 
-
-# =========================
-# ANALYZER OUTPUT FILES
-# =========================
 
 SWIMMER_SUMMARY_FILE_NAME = "swimmer_summary.xlsx"
 EVENT_RANKINGS_FILE_NAME = "event_rankings.xlsx"

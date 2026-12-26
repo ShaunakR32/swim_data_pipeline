@@ -1,10 +1,7 @@
-"""Phase 5E: Test Analyzer failure handling without modifying the application.
+"""Test the Analyzer failure paths in isolation.
 
-Place this file in tests/ and run:
-    python -m pytest tests/test_phase5e_analyzer_failure.py -v
-
-The tests execute the actual Analyzer-handling block extracted from app.py,
-using a simulated Analyzer result. No real output files are changed.
+Importing app.py runs the whole page, so these tests execute just the block
+that decides whether to run the Analyzer.
 """
 
 import ast
